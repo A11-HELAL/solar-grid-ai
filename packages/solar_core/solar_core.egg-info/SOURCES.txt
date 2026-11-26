@@ -1,5 +1,12 @@
 README.md
+__init__.py
+config.py
+features.py
+physics.py
 pyproject.toml
+sim.py
+soiling.py
+validator.py
 ./__init__.py
 ./config.py
 ./features.py
