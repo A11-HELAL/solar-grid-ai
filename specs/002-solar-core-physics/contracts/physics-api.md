@@ -36,7 +36,7 @@ def calculate_solar_position(
     Raises
     ------
     ValueError
-        If times is not timezone-aware or empty.
+        If times is not a DatetimeIndex, is empty, contains NaT, or is timezone-naive.
     """
     ...
 
@@ -56,12 +56,14 @@ def calculate_clear_sky_poa(
     Returns
     -------
     pd.Series
-        POA global irradiance in W/m^2 with name 'poa_clear_sky'. Clamped to 0.0 at night.
+        POA global irradiance in W/m^2 with name 'poa_clear_sky'. Clamped to 0.0
+        when apparent_zenith >= 90.0 deg or values are negative.
         
     Raises
     ------
     ValueError
-        If times is not timezone-aware.
+        If times is not a DatetimeIndex, is empty, contains NaT, is timezone-naive,
+        or produces non-finite irradiance.
     """
     ...
 
@@ -125,12 +127,13 @@ def calculate_clear_sky_power(
     -------
     pd.Series
         Calibrated clear-sky power in kW with name 'clear_sky_power_kw',
-        clipped to config.inverter_ac_cap_kw (5.0 kW) and clamped to 0.0 at night.
+        clipped to config.inverter_ac_cap_kw (5.0 kW) and clamped to 0.0
+        at night (poa <= 0.0) or below config.night_threshold_kw (0.1 kW).
         
     Raises
     ------
     ValueError
-        If times is not timezone-aware.
+        If times is invalid or cell_temp_c fails numeric/finite/index validation.
     """
     ...
 
@@ -154,9 +157,14 @@ def is_night(
     Returns
     -------
     pd.Series
-        Boolean Series where True indicates nighttime / sub-threshold condition:
+        Boolean Series with name 'is_night' where True indicates nighttime / sub-threshold condition:
         (clear_sky_power_kw < threshold_kw) | (apparent_zenith_deg >= 90.0) when apparent_zenith_deg is provided,
         or (clear_sky_power_kw < threshold_kw) otherwise.
+
+    Raises
+    ------
+    ValueError
+        If threshold_kw is boolean/negative/non-finite or input Series fail numeric/index validation.
     """
     ...
 ```
@@ -165,7 +173,7 @@ def is_night(
 
 ## 2. Package Exports in `packages/solar_core/__init__.py`
 
-`packages/solar_core/__init__.py` extends its public exports to include:
+`packages/solar_core/__init__.py` exports `CORE_VERSION`, `__version__`, `PlantConfig`, `load_plant_config`, and all five physics functions in `__all__`:
 ```python
 from .physics import (
     calculate_solar_position,
@@ -175,12 +183,11 @@ from .physics import (
     is_night,
 )
 ```
-and appends these symbols to `__all__`.
 
 ---
 
 ## 3. Backward Compatibility Aliases in `packages/solar_core/physics.py`
 
-To support existing code, tests, and walking-skeleton stubs without breaking changes, `packages/solar_core/physics.py` retains thin wrapper aliases:
-- `compute_solar_position(timestamps_utc: pd.DatetimeIndex, lat: float, lon: float, elevation_m: float) -> pd.DataFrame`: Thin wrapper delegating to `calculate_solar_position`.
-- `compute_clear_sky_power(...) -> pd.Series`: Thin wrapper delegating to `calculate_clear_sky_power`.
+To support existing walking-skeleton callers without breaking changes, `packages/solar_core/physics.py` retains thin wrapper aliases enforcing physical bounds and delegating to `calculate_*`:
+- `compute_solar_position(timestamps_utc: pd.DatetimeIndex, lat: float, lon: float, elevation_m: float) -> pd.DataFrame`: Validates WGS84/elevation bounds and delegates to `calculate_solar_position`.
+- `compute_clear_sky_power(solar_position: pd.DataFrame, capacity_kwp: float, tilt_deg: float, azimuth_deg: float, gamma_per_c: float, calibration_factor: float) -> pd.Series`: Validates DataFrame/DatetimeIndex and physical bounds (`tilt_deg in [0, 90]`, `azimuth_deg in [0, 360)`, `gamma_per_c < 0`, `calibration_factor in (0, 1.5]`), then delegates to `calculate_clear_sky_power`.

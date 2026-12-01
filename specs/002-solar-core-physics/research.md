@@ -61,7 +61,7 @@
   - **June 21 (Winter Solstice)**:
     - Day length: $10.3 \pm 0.5$ hours.
     - Solar noon zenith: $\approx 47.3^\circ$ (peak elevation $\approx 42.7^\circ$).
-    - Clear-sky power peak: Lower diurnal amplitude ($\approx 3.2 - 3.8\text{ kW}$).
+    - Clear-sky power peak: Unclipped diurnal peak within $[4.1, 4.5]\text{ kW}$ unheated ($\approx 4.33\text{ kW}$ at $20^\circ$ North-facing tilt, $\approx 4.06\text{ kW}$ with Faiman thermal derating at $20^\circ\text{C}, 2.5\text{ m/s}$).
   - **December 21 (Summer Solstice)**:
     - Day length: $13.7 \pm 0.5$ hours.
     - Solar noon zenith: $< 1.0^\circ$ (peak elevation $\approx 89.6^\circ$, sun directly overhead near Tropic of Capricorn).

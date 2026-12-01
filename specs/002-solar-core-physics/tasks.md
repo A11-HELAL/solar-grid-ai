@@ -18,8 +18,8 @@
 
 **Purpose**: Initialize module and test files for the pure physics engine in canonical package paths.
 
-- [ ] T001 Initialize module skeleton `packages/solar_core/physics.py` with standard header, docstrings, type annotations, and pure standard library imports (`typing`, `pvlib`, `pandas`, `numpy`)
-- [ ] T002 [P] Initialize test suite skeleton `tests/test_physics.py` with pytest fixtures for `PlantConfig` (DKASC Site 14) and synthetic timezone-aware DatetimeIndex ranges
+- [x] T001 Initialize module skeleton `packages/solar_core/physics.py` with standard header, docstrings, type annotations, and pure standard library imports (`typing`, `pvlib`, `pandas`, `numpy`)
+- [x] T002 [P] Initialize test suite skeleton `tests/test_physics.py` with pytest fixtures for `PlantConfig` (DKASC Site 14) and synthetic timezone-aware DatetimeIndex ranges
 
 ---
 
@@ -27,7 +27,7 @@
 
 **Purpose**: Core validation utilities prerequisite for all physics functions.
 
-- [ ] T003 Implement pure timezone validator helper in `packages/solar_core/physics.py` that verifies `pd.DatetimeIndex.tz is not None` and raises a descriptive `ValueError` for timezone-naive timestamps, normalizing timezone-aware indices to UTC
+- [x] T003 Implement pure timezone validator helper in `packages/solar_core/physics.py` that verifies `pd.DatetimeIndex.tz is not None` and raises a descriptive `ValueError` for timezone-naive timestamps, normalizing timezone-aware indices to UTC
 
 ---
 
@@ -39,7 +39,7 @@
 
 ### Tests for User Story 1 (TDD First) 🧪
 
-- [ ] T004 [P] [US1] Create unit tests in `tests/test_physics.py` covering:
+- [x] T004 [P] [US1] Create unit tests in `tests/test_physics.py` covering:
   - `calculate_solar_position` with UTC DatetimeIndex returning DataFrame containing `apparent_zenith`, `zenith`, `apparent_elevation`, `elevation`, `azimuth`
   - `calculate_solar_position` raising `ValueError` when given timezone-naive DatetimeIndex
   - `calculate_clear_sky_poa` returning Series with name `"poa_clear_sky"` matching input index
@@ -48,8 +48,8 @@
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Implement `calculate_solar_position(times: pd.DatetimeIndex, config: PlantConfig) -> pd.DataFrame` in `packages/solar_core/physics.py` utilizing `pvlib.solarposition.get_solarposition` with site coordinates (`config.lat`, `config.lon`, `config.elevation_m`)
-- [ ] T006 [US1] Implement `calculate_clear_sky_poa(times: pd.DatetimeIndex, config: PlantConfig) -> pd.Series` in `packages/solar_core/physics.py` using `pvlib.location.Location.get_clearsky(model='ineichen')` and `pvlib.irradiance.get_total_irradiance` (with `surface_tilt=config.tilt_deg`, `surface_azimuth=config.azimuth_deg`), clamping negative and sub-horizon values to $0.0$
+- [x] T005 [US1] Implement `calculate_solar_position(times: pd.DatetimeIndex, config: PlantConfig) -> pd.DataFrame` in `packages/solar_core/physics.py` utilizing `pvlib.solarposition.get_solarposition` with site coordinates (`config.lat`, `config.lon`, `config.elevation_m`)
+- [x] T006 [US1] Implement `calculate_clear_sky_poa(times: pd.DatetimeIndex, config: PlantConfig) -> pd.Series` in `packages/solar_core/physics.py` using `pvlib.location.Location.get_clearsky(model='ineichen')` and `pvlib.irradiance.get_total_irradiance` (with `surface_tilt=config.tilt_deg`, `surface_azimuth=config.azimuth_deg`), clamping negative and sub-horizon values to $0.0$
 
 **Checkpoint**: User Story 1 is completely functional and independently testable. Solar position and transposed clear-sky POA can be calculated deterministically.
 
@@ -63,11 +63,11 @@
 
 ### Tests for User Story 2 (TDD First) 🧪
 
-- [ ] T007 [P] [US2] Add unit tests in `tests/test_physics.py` for `calculate_faiman_cell_temperature`:
+- [x] T007 [P] [US2] Add unit tests in `tests/test_physics.py` for `calculate_faiman_cell_temperature`:
   - Validation against standard `pvlib.temperature.faiman` reference values ($u_0 = 25.0, u_1 = 6.84$)
   - Verification of wind speed defaulting: passing `wind_speed_ms=None` defaults to a deterministic `0.0 m/s` Series aligned to `poa_wm2.index`
   - Verification that `ValueError` is raised on NaN/Inf inputs, negative `poa_wm2`, negative `wind_speed_ms`, non-positive $u_0/u_1$, or index mismatch
-- [ ] T008 [P] [US2] Add unit tests in `tests/test_physics.py` for `calculate_clear_sky_power`:
+- [x] T008 [P] [US2] Add unit tests in `tests/test_physics.py` for `calculate_clear_sky_power`:
   - `calculate_clear_sky_power` with `cell_temp_c = None` applying base calibration ($P_{stc} \times 0.92$)
   - `calculate_clear_sky_power` with `cell_temp_c = 45.0` verifying exact thermal derating factor $\eta_{thermal} = 1 + (-0.004) \times (45 - 25) = 0.92$ ($8.0\%$ drop relative to $25^\circ\text{C}$)
   - Verification that clear-sky power is capped at `config.inverter_ac_cap_kw` ($5.0\text{ kW}$)
@@ -75,8 +75,8 @@
 
 ### Implementation for User Story 2
 
-- [ ] T009 [US2] Implement `calculate_faiman_cell_temperature(poa_wm2: pd.Series, temp_air_c: pd.Series, wind_speed_ms: Optional[pd.Series] = None, u0: float = 25.0, u1: float = 6.84) -> pd.Series` in `packages/solar_core/physics.py`
-- [ ] T010 [US2] Implement `calculate_clear_sky_power(times: pd.DatetimeIndex, config: PlantConfig, cell_temp_c: Optional[pd.Series] = None) -> pd.Series` in `packages/solar_core/physics.py` applying `config.capacity_kwp`, `config.calibration_factor`, linear thermal derating ($\gamma = \text{config.gamma\_per\_c}, T_{\text{ref}} = \text{config.ref\_temp\_c}$), and clipping to `config.inverter_ac_cap_kw` ($5.0\text{ kW}$)
+- [x] T009 [US2] Implement `calculate_faiman_cell_temperature(poa_wm2: pd.Series, temp_air_c: pd.Series, wind_speed_ms: Optional[pd.Series] = None, u0: float = 25.0, u1: float = 6.84) -> pd.Series` in `packages/solar_core/physics.py`
+- [x] T010 [US2] Implement `calculate_clear_sky_power(times: pd.DatetimeIndex, config: PlantConfig, cell_temp_c: Optional[pd.Series] = None) -> pd.Series` in `packages/solar_core/physics.py` applying `config.capacity_kwp`, `config.calibration_factor`, linear thermal derating ($\gamma = \text{config.gamma\_per\_c}, T_{\text{ref}} = \text{config.ref\_temp\_c}$), and clipping to `config.inverter_ac_cap_kw` ($5.0\text{ kW}$)
 
 **Checkpoint**: User Story 2 is functional. Cell temperatures and calibrated clear-sky power can be calculated deterministically.
 
@@ -90,7 +90,7 @@
 
 ### Tests for User Story 3 (TDD First) 🧪
 
-- [ ] T011 [P] [US3] Add unit tests in `tests/test_physics.py` covering:
+- [x] T011 [P] [US3] Add unit tests in `tests/test_physics.py` covering:
   - `is_night` on synthetic Series: values $< 0.1\text{ kW}$ return `True`, values $\ge 0.1\text{ kW}$ return `False`
   - Boundary values: $0.0999\text{ kW}$ is `True`, $0.1000\text{ kW}$ is `False`
   - Custom threshold override support (e.g., `threshold_kw=0.05` or `config.night_threshold_kw`)
@@ -98,7 +98,7 @@
 
 ### Implementation for User Story 3
 
-- [ ] T012 [US3] Implement `is_night(clear_sky_power_kw: pd.Series, threshold_kw: float = 0.1, apparent_zenith_deg: Optional[pd.Series] = None) -> pd.Series` in `packages/solar_core/physics.py` returning boolean Series mapping `(clear_sky_power_kw < threshold_kw) | (apparent_zenith_deg >= 90.0)` when zenith is provided, or `(clear_sky_power_kw < threshold_kw)` otherwise
+- [x] T012 [US3] Implement `is_night(clear_sky_power_kw: pd.Series, threshold_kw: float = 0.1, apparent_zenith_deg: Optional[pd.Series] = None) -> pd.Series` in `packages/solar_core/physics.py` returning boolean Series mapping `(clear_sky_power_kw < threshold_kw) | (apparent_zenith_deg >= 90.0)` when zenith is provided, or `(clear_sky_power_kw < threshold_kw)` otherwise
 
 **Checkpoint**: User Stories 1, 2, and 3 are complete, ensuring mathematical and numerical stability for day/night filtering.
 
@@ -112,9 +112,9 @@
 
 ### Tests for User Story 4 🧪
 
-- [ ] T013 [P] [US4] Implement MR4 property test `test_mr4_nighttime_zero_invariance` in `tests/test_physics.py` asserting that for all nighttime timestamps (zenith > 90° or `is_night == True`), varying cell temperature across $[-20^\circ\text{C}, 0^\circ\text{C}, 25^\circ\text{C}, 50^\circ\text{C}, 80^\circ\text{C}]$ produces identically $0.0\text{ kW}$ power with zero violations
-- [ ] T014 [P] [US4] Implement golden test `test_alice_springs_june_solstice` in `tests/test_physics.py` verifying June 21 (winter) clear-sky curve: day length $10.3 \pm 0.5$ hours, solar noon zenith $47.3^\circ \pm 1.0^\circ$ (peak elevation $42.7^\circ \pm 1.0^\circ$), and peak power within $[3.2, 3.8]\text{ kW}$
-- [ ] T015 [P] [US4] Implement golden test `test_alice_springs_december_solstice` in `tests/test_physics.py` verifying December 21 (summer) clear-sky curve: day length $13.7 \pm 0.5$ hours, solar noon zenith $< 1.0^\circ$ (peak elevation $89.6^\circ \pm 1.0^\circ$), and peak power reaching inverter saturation ceiling (`config.inverter_ac_cap_kw` = $5.0\text{ kW}$)
+- [x] T013 [P] [US4] Implement MR4 property test `test_mr4_nighttime_zero_invariance` in `tests/test_physics.py` asserting that for all nighttime timestamps (zenith > 90° or `is_night == True`), varying cell temperature across $[-20^\circ\text{C}, 0^\circ\text{C}, 25^\circ\text{C}, 50^\circ\text{C}, 80^\circ\text{C}]$ produces identically $0.0\text{ kW}$ power with zero violations
+- [x] T014 [P] [US4] Implement golden test `test_alice_springs_june_solstice` in `tests/test_physics.py` verifying June 21 (winter) clear-sky curve: day length $10.3 \pm 0.5$ hours, solar noon zenith $47.3^\circ \pm 1.0^\circ$ (peak elevation $42.7^\circ \pm 1.0^\circ$), and unheated peak power within $[4.1, 4.5]\text{ kW}$ ($20^\circ$ North-facing tilt POA $\approx 871\text{ W/m}^2 \to \approx 4.33\text{ kW}$)
+- [x] T015 [P] [US4] Implement golden test `test_alice_springs_december_solstice` in `tests/test_physics.py` verifying December 21 (summer) clear-sky curve: day length $13.7 \pm 0.5$ hours, solar noon zenith $< 1.0^\circ$ (peak elevation $89.6^\circ \pm 1.0^\circ$), and peak power reaching inverter saturation ceiling (`config.inverter_ac_cap_kw` = $5.0\text{ kW}$)
 
 **Checkpoint**: Comprehensive QA and metamorphic validation suite is active, ensuring physical fidelity to Alice Springs astronomy.
 
@@ -124,12 +124,12 @@
 
 **Purpose**: Backward compatibility aliases, package exports, static purity audit, and end-to-end test execution.
 
-- [ ] T016 Implement backward compatibility aliases `compute_solar_position` and `compute_clear_sky_power` as thin wrappers in `packages/solar_core/physics.py`
-- [ ] T017 Export physics functions (`calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, `is_night`) in `packages/solar_core/__init__.py` and add to `__all__` list
-- [ ] T018 Perform static inspection of `packages/solar_core/physics.py` verifying 100% pure functions: zero imports of `datetime.now`, `requests`, `socket`, `sqlite3`, `psycopg2`, or file write routines
-- [ ] T019 Execute full test suite `pytest tests/test_physics.py -v --tb=short` verifying 100% test pass rate
-- [ ] T020 Execute validation scenarios from `specs/002-solar-core-physics/quickstart.md`
-- [ ] T021 Audit implementation against `solar-physics-guard` (MR4, Decision #1, DKASC Site 14 geometry, Faiman/thermal compatibility) and `clean-code-guard` (pure functional separation, strict sequential single-threaded execution)
+- [x] T016 Implement backward compatibility aliases `compute_solar_position` and `compute_clear_sky_power` as thin wrappers in `packages/solar_core/physics.py`
+- [x] T017 Export physics functions (`calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, `is_night`) in `packages/solar_core/__init__.py` and add to `__all__` list
+- [x] T018 Perform static inspection of `packages/solar_core/physics.py` verifying 100% pure functions: zero imports of `datetime.now`, `requests`, `socket`, `sqlite3`, `psycopg2`, or file write routines
+- [x] T019 Execute full test suite `pytest tests/test_physics.py -v --tb=short` verifying 100% test pass rate
+- [x] T020 Execute validation scenarios from `specs/002-solar-core-physics/quickstart.md`
+- [x] T021 Audit implementation against `solar-physics-guard` (MR4, Decision #1, DKASC Site 14 geometry, Faiman/thermal compatibility) and `clean-code-guard` (pure functional separation, strict sequential single-threaded execution)
 
 ---
 

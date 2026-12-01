@@ -31,12 +31,18 @@
   - `gamma_per_c < 0.0`, `0.0 < calibration_factor <= 1.5`, `night_threshold_kw > 0.0`
   - Raises `FileNotFoundError` or descriptive `ValueError`.
 
-### `physics.py` (Current Status: SKELETON CONTRACT - Sprint 1)
-- **`compute_solar_position(timestamps_utc, lat, lon, elevation_m)`**: Deterministic solar zenith, apparent zenith, azimuth via `pvlib`. Requires timezone-aware UTC timestamps.
-- **`compute_clear_sky_power(solar_position, capacity_kwp, tilt_deg, azimuth_deg, gamma_per_c, calibration_factor)`**: Transposed plane-of-array irradiance ($G_{\text{poa}}$ via Ineichen/Perez), scaled to nameplate capacity (5.4 kWp), adjusted by empirical calibration factor (0.92), and derated for cell temperature:
-  $$P_{\text{clear\_sky}} = \min\left(5.0, \frac{G_{\text{poa}}}{1000} \times 5.4 \times 0.92 \times [1 + \gamma (T_{\text{cell}} - 25)]\right)$$
-- **Faiman Module Temperature**: Imputed cell temperature via `pvlib.temperature.faiman(poa_wm2, temp_air_c, wind_ms)`.
-- **`is_night(clear_sky_kw, threshold_kw=0.1)`**: Enforces Engineering Decision #1. Evaluates to `True` whenever $P_{\text{clear\_sky}} < 0.1$ kW or solar zenith $> 90^\circ$. Clamps nighttime power strictly to $0.0$.
+### `__init__.py` (Current Status: IMPLEMENTED)
+- **`__all__`**: Exports `CORE_VERSION` (`"1.1.0"`), `__version__`, `PlantConfig`, `load_plant_config`, `calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, and `is_night`.
+
+### `physics.py` (Current Status: IMPLEMENTED - 64 Passing Tests)
+- **`calculate_solar_position(times, config) -> pd.DataFrame`**: Pure UTC-normalized solar position (`apparent_zenith`, `zenith`, `apparent_elevation`, `elevation`, `azimuth`) via `pvlib.solarposition.get_solarposition`. Rejects non-`DatetimeIndex`, empty, `NaT`, or timezone-naive `times` with `ValueError`.
+- **`calculate_clear_sky_poa(times, config) -> pd.Series`**: Clear-sky Ineichen irradiance (`pvlib.location.Location.get_clearsky`) transposed via `pvlib.irradiance.get_total_irradiance` (`tilt_deg=20.0`, `azimuth_deg=0.0` North), clamping `apparent_zenith >= 90.0` and negative values strictly to `0.0` (`name="poa_clear_sky"`).
+- **`calculate_faiman_cell_temperature(poa_wm2, temp_air_c, wind_speed_ms=None, u0=25.0, u1=6.84) -> pd.Series`**: Computes cell temperature (`name="temp_cell_c"`) via `pvlib.temperature.faiman`. Defaults `wind_speed_ms=None` deterministically to `0.0 m/s` aligned to `poa_wm2.index`; rejects `NaN`/`Inf`, booleans, negative `poa_wm2`/`wind_speed_ms`, non-positive `u0`/`u1`, and index mismatches with `ValueError`.
+- **`calculate_clear_sky_power(times, config, cell_temp_c=None) -> pd.Series`**: Calibrated clear-sky AC power (`name="clear_sky_power_kw"`):
+  $$P_{\text{clear\_sky}} = \min\left(\text{inverter\_ac\_cap\_kw}, \max\left(0.0, \frac{G_{\text{poa}}}{1000.0} \times \text{capacity\_kwp} \times \text{calibration\_factor} \times \left[1 + \gamma (T_{\text{cell}} - T_{\text{ref}})\right]\right)\right)$$
+  Enforces Engineering Decision #1 and MR4 by clamping sub-horizon (`poa <= 0.0`) AND sub-threshold twilight (`power < config.night_threshold_kw`, i.e., `< 0.1 kW`) strictly to `0.0 kW`.
+- **`is_night(clear_sky_power_kw, threshold_kw=0.1, apparent_zenith_deg=None) -> pd.Series`**: Boolean mask (`name="is_night"`) evaluating `(clear_sky_power_kw < threshold_kw) | (apparent_zenith_deg >= 90.0)` when `apparent_zenith_deg` is provided, or `(clear_sky_power_kw < threshold_kw)` otherwise.
+- **Backward-Compatibility Wrappers**: Retains thin wrappers `compute_solar_position(timestamps_utc, lat, lon, elevation_m)` and `compute_clear_sky_power(solar_position, capacity_kwp, tilt_deg, azimuth_deg, gamma_per_c, calibration_factor)` enforcing physical bounds and delegating to `calculate_*`.
 
 ### `features.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`extract_features(telemetry_df)`**: Generates 16 canonical `FEATURE_COLUMNS`:
