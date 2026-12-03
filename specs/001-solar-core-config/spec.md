@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-11-18)**: Archived October draft. Use `docs/SG_Master_Spec.md` and `packages/solar_core/EGM.md` as the Single Source of Truth.
+
 # Feature Specification: Foundational Solar Core Configuration & Packaging
 
 **Feature Branch**: `001-solar-core-config`

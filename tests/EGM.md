@@ -30,13 +30,16 @@
 
 ---
 
-## 3. Current Implementation Status (89 Passing Tests)
+## 3. Current Implementation Status (128 Passing Tests)
 
-The test suite currently runs **89 passing tests** under `pytest`:
+The test suite currently runs **128 passing tests** under `pytest`:
 - **`test_physics.py` (64 passing tests)**:
   - Validates UTC enforcement, `Australia/Darwin` normalization (MR5), duplicate/unsorted timestamp behavior, and all-night series handling.
   - Validates Faiman cell temperature against `pvlib.temperature.faiman` (`wind_speed_ms=None` -> `0.0 m/s` fallback) and strict `ValueError` bounds.
   - Validates clear-sky power calibration (`0.92`), thermal derating (`-40°C`, `45°C`, `120°C`, `300°C`), `5.0 kW` inverter clipping, twilight clamping (`< 0.1 kW` -> `0.0`), `is_night` boundaries/zenith override, MR4 zero nighttime invariance, June/December Alice Springs solstice golden curves, backward-compatibility aliases, and AST purity.
+- **`test_features.py` (39 passing tests)**:
+  - Validates locked 16-column `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, `solar_core` exports, Faiman `temp_module_c` exactness, future-row anti-leakage, and caller DataFrame immutability.
+  - Validates Open-Meteo/short/wind_speed_10m aliases, mixed-offset ISO strings, MR5 `Australia/Darwin == UTC` invariance, night/low-GHI `kc` zeroing and `1.2` clipping, UTC cyclical encodings, `make_target` filtering/clipping/all-night handling, strict dtype/bounds rejections, `extract_features` compatibility, and AST purity.
 - **`test_config.py` (15 passing tests)**:
   - Validates immutable defaults of `PlantConfig`.
   - Validates `load_plant_config("plant_config.yaml")` matches DKASC Site 14 parameters.
@@ -52,4 +55,4 @@ The test suite currently runs **89 passing tests** under `pytest`:
   - Validates operational staging folders (`data/raw`, `data/processed`, `models/ACTIVE`).
 - **`test_contract.py` (1 passing test)**:
   - Validates `docs/openapi.json` OpenAPI 3.0 validity and coverage of all 8 endpoints.
-- **Sprint 2 Roadmap**: Remaining metamorphic gate runner (`test_metamorphic.py` covering MR1–MR3, MR6–MR8) and feature/validator/soiling tests.
+- **Sprint 2 Roadmap**: Remaining metamorphic gate runner (`test_metamorphic.py` covering MR1–MR3, MR6–MR8) and validator/soiling tests.

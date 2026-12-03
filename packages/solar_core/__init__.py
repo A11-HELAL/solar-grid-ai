@@ -1,6 +1,13 @@
 """Solar-Grid AI pure physics and domain engine (Room 2)."""
 
 from .config import PlantConfig, load_plant_config
+from .features import (
+    FEATURE_COLUMNS,
+    MONOTONE_CONSTRAINTS,
+    build_features,
+    extract_features,
+    make_target,
+)
 from .physics import (
     calculate_clear_sky_poa,
     calculate_clear_sky_power,
@@ -22,4 +29,9 @@ __all__ = [
     "calculate_faiman_cell_temperature",
     "calculate_clear_sky_power",
     "is_night",
+    "FEATURE_COLUMNS",
+    "MONOTONE_CONSTRAINTS",
+    "build_features",
+    "make_target",
+    "extract_features",
 ]

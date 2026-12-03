@@ -32,7 +32,7 @@
   - Raises `FileNotFoundError` or descriptive `ValueError`.
 
 ### `__init__.py` (Current Status: IMPLEMENTED)
-- **`__all__`**: Exports `CORE_VERSION` (`"1.1.0"`), `__version__`, `PlantConfig`, `load_plant_config`, `calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, and `is_night`.
+- **`__all__`**: Exports `CORE_VERSION` (`"1.1.0"`), `__version__`, `PlantConfig`, `load_plant_config`, `calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, `is_night`, `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, `build_features`, `make_target`, and `extract_features`.
 
 ### `physics.py` (Current Status: IMPLEMENTED - 64 Passing Tests)
 - **`calculate_solar_position(times, config) -> pd.DataFrame`**: Pure UTC-normalized solar position (`apparent_zenith`, `zenith`, `apparent_elevation`, `elevation`, `azimuth`) via `pvlib.solarposition.get_solarposition`. Rejects non-`DatetimeIndex`, empty, `NaT`, or timezone-naive `times` with `ValueError`.
@@ -44,13 +44,14 @@
 - **`is_night(clear_sky_power_kw, threshold_kw=0.1, apparent_zenith_deg=None) -> pd.Series`**: Boolean mask (`name="is_night"`) evaluating `(clear_sky_power_kw < threshold_kw) | (apparent_zenith_deg >= 90.0)` when `apparent_zenith_deg` is provided, or `(clear_sky_power_kw < threshold_kw)` otherwise.
 - **Backward-Compatibility Wrappers**: Retains thin wrappers `compute_solar_position(timestamps_utc, lat, lon, elevation_m)` and `compute_clear_sky_power(solar_position, capacity_kwp, tilt_deg, azimuth_deg, gamma_per_c, calibration_factor)` enforcing physical bounds and delegating to `calculate_*`.
 
-### `features.py` (Current Status: SKELETON CONTRACT - Sprint 2)
-- **`extract_features(telemetry_df)`**: Generates 16 canonical `FEATURE_COLUMNS`:
-  - Temporal: `hour_sin`, `hour_cos`, `day_of_year_sin`, `day_of_year_cos`
-  - Solar Geometry: `solar_zenith`, `solar_azimuth`, `clear_sky_kw`
-  - Weather: `poa_wm2`, `temp_air_c`, `wind_speed_ms`, `cloud_cover_pct`
-  - Lags & Dynamics: `power_lag_1h`, `power_lag_2h`, `power_lag_24h`, `poa_rolling_3h_mean`
-  - Target Ratio: $r = \text{clip}(P_{\text{actual}} / P_{\text{clear\_sky}}, 0.0, 1.1)$
+### `features.py` (Current Status: IMPLEMENTED - 39 Passing Tests)
+- **`FEATURE_COLUMNS`** (locked 16-column order per `docs/SG_Master_Spec.md` Section 5.أ):
+  `("ghi_wm2", "dni_wm2", "dhi_wm2", "poa_clear_wm2", "clear_sky_kw", "kc", "cloud_cover", "temp_air_c", "temp_module_c", "wind_ms", "solar_elevation", "solar_azimuth", "hour_sin", "hour_cos", "doy_sin", "doy_cos")`
+  (Zero day-ahead lag or measured sensor leakage; `temp_module_c` is derived via Faiman on transposed forecast irradiance).
+- **`MONOTONE_CONSTRAINTS`**: `(1, 1, 0, 0, 0, 1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0)` aligned 1-to-1 with `FEATURE_COLUMNS`.
+- **`build_features(weather_df, config) -> pd.DataFrame`**: Pure builder supporting `ts_utc` columns (including mixed-offset ISO strings) and tz-aware `DatetimeIndex`, Open-Meteo and short weather aliases (`cloud_cover_pct`/`cloud_cover`, `temp_ambient_c`/`temp_air_c`, `wind_speed_ms`/`wind_ms`/`wind_speed_10m`), strict numeric/bounds validation (rejecting `bool`, `timedelta64`, `datetime64`, `NaN`/`Inf`), night/low-GHI guarded `kc` clipped to `[0.0, 1.2]`, and UTC fractional-hour / `day_of_year` cyclical encodings.
+- **`make_target(actual_power_kw, clear_sky_kw, *, night_threshold_kw=0.1, apparent_zenith_deg=None) -> pd.DataFrame`**: Filters daytime hours (`~is_night`), computes `target_ratio = clip(actual_power_kw / clear_sky_kw, 0.0, 1.1)` and `sample_weight = clear_sky_kw`, and returns an empty `float64` DataFrame on all-night inputs.
+- **`extract_features(telemetry_df, config=None) -> pd.DataFrame`**: Backward-compatible wrapper calling `build_features` (defaulting to `PlantConfig()`).
 
 ### `validator.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`apply_guardrails(...) -> GuardrailResult`**: Hard physical filters protecting grid consumers:

@@ -11,13 +11,13 @@ The repository is structured as an **8-Room Decoupled Monolith**. The use of a g
 | Room | Directory | Architectural Responsibility | Current Status |
 | :--- | :--- | :--- | :--- |
 | **Room 1** | `data_pipeline/` | Offline ETL: DKA Site 14 & Open-Meteo ingestion, timezone shift (`-9.5h`), hourly resampling, quality flag tagging. | `ingest.py` implemented (6 passing tests); `clean.py` walking-skeleton stub. |
-| **Room 2** | `packages/solar_core/` | 100% pure deterministic physics domain engine (solar geometry, clear-sky power, guardrails H1-H5, soiling, simulation). Zero DB/HTTP/clock dependencies. | `config.py` (15 tests) & `physics.py` (64 tests) implemented; other modules walking-skeleton stubs. |
+| **Room 2** | `packages/solar_core/` | 100% pure deterministic physics domain engine (solar geometry, clear-sky power, features, guardrails H1-H5, soiling, simulation). Zero DB/HTTP/clock dependencies. | `config.py` (15 tests), `physics.py` (64 tests), and `features.py` (39 tests) implemented; remaining modules walking-skeleton stubs. |
 | **Room 3** | `ml_training/` | Offline ML training harness, chronological 70/15/15 split, model zoo (M0-M4 clear-sky ratio XGBoost), native JSON export (`model.json`), MR1-MR8 validation. | Walking-skeleton contract stubs (Sprint 2). |
 | **Room 4** | `db/` | PostgreSQL 16 relational schema (`01_schema.sql`), time-series indexing, idempotency fixtures. | Schema locked (`db/init/01_schema.sql`). |
 | **Room 5** | `worker/` | Scheduled out-of-band operational jobs (`replay_job`, `soiling_job`, `forecast_job`). | Walking-skeleton contract stubs (Sprint 2). |
 | **Room 6** | `api/` | Read-only FastAPI service exposing 8 analytical endpoints (`docs/openapi.json`), `MOCK=1` fixture mode. | Health endpoint active; verified against OpenAPI contract (1 passing test). |
 | **Room 7** | `ui/` | React 18 + Vite + Recharts analytical dashboard (3 views: Overview, Forecast & Health, Anomaly Deep Dive). | Scaffolded walking skeleton (Sprint 2). |
-| **Room 8** | `tests/` | Test suite: monorepo layout, OpenAPI contract validation, immutable config validation, weather ingest, physics & solstice golden tests, metamorphic QA gate (MR1-MR8). | 89 passing tests active. |
+| **Room 8** | `tests/` | Test suite: monorepo layout, OpenAPI contract validation, immutable config validation, weather ingest, physics & solstice golden tests, feature engineering, metamorphic QA gate (MR1-MR8). | 128 passing tests active. |
 
 ### Operational Directories
 - `data/raw/`: Raw telemetry files (DKASC 5-min CSV, Open-Meteo hourly weather CSV).
@@ -46,13 +46,14 @@ Codified in `plant_config.yaml` and loaded via `solar_core.config.load_plant_con
 
 ## 3. Current Implementation Status (Sprint 1-2)
 
-The monorepo currently passes **89 tests** in `pytest`:
+The monorepo currently passes **128 tests** in `pytest`:
 1. `packages/solar_core/config.py`: Complete immutable `PlantConfig` dataclass (`frozen=True`) and physical boundary validation in `load_plant_config` (15 unit tests passing).
 2. `packages/solar_core/physics.py` & `packages/solar_core/__init__.py`: Pure solar position, transposed clear-sky POA, Faiman cell temperature, calibrated/derated clear-sky power (with `< night_threshold_kw` twilight clamping), `is_night`, and backward-compatibility wrappers (64 unit, MR4, solstice golden, and AST purity tests passing).
-3. `data_pipeline/ingest.py`: Complete `ingest_open_meteo` parser validating column schemas, UTC timestamps, and zero-NaN integrity against `data/raw/open_meteo_dka_2023_2025.csv` (6 unit tests passing).
-4. `tests/test_layout.py`: Monorepo structure verification ensuring 8 rooms and operational directories exist and no `src/` exists (3 tests passing).
-5. `tests/test_contract.py`: OpenAPI 3.0 schema contract verification validating all 8 analytical endpoints in `docs/openapi.json` (1 test passing).
-6. Remaining modules (`features.py`, `validator.py`, `soiling.py`, `sim.py`, `clean.py`, `train.py`, `worker/jobs.py`, `api/main.py`) are strictly typed walking-skeleton contract stubs raising `NotImplementedError`, scheduled for Sprint 2 implementation.
+3. `packages/solar_core/features.py` & `packages/solar_core/__init__.py`: Locked 16-column `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, pure `build_features` (Faiman `temp_module_c`, night-zeroed `kc`, UTC cyclical encodings, mixed-offset ISO & alias support), `make_target` (`r` & `sample_weight`), and `extract_features` wrapper (39 tests passing).
+4. `data_pipeline/ingest.py`: Complete `ingest_open_meteo` parser validating column schemas, UTC timestamps, and zero-NaN integrity against `data/raw/open_meteo_dka_2023_2025.csv` (6 unit tests passing).
+5. `tests/test_layout.py`: Monorepo structure verification ensuring 8 rooms and operational directories exist and no `src/` exists (3 tests passing).
+6. `tests/test_contract.py`: OpenAPI 3.0 schema contract verification validating all 8 analytical endpoints in `docs/openapi.json` (1 test passing).
+7. Remaining modules (`validator.py`, `soiling.py`, `sim.py`, `clean.py`, `train.py`, `worker/jobs.py`, `api/main.py`) are strictly typed walking-skeleton contract stubs raising `NotImplementedError`, scheduled for Sprint 2 implementation.
 
 ---
 
