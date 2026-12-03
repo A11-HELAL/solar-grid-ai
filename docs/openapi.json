@@ -80,7 +80,7 @@
                   "type": "object",
                   "properties": {
                     "plant_id": { "type": "string" },
-                    "date": { "type": "string" },
+                    "date": { "type": "string", "format": "date" },
                     "forecast": {
                       "type": "array",
                       "items": {
@@ -141,6 +141,27 @@
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ts_utc": { "type": "string", "format": "date-time" },
+                    "power_kw": { "type": "number" },
+                    "poa_wm2": { "type": "number" },
+                    "quality_flag": { "type": "string" }
+                  },
+                  "required": ["ts_utc", "quality_flag"]
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Batch accepted for processing",
