@@ -134,7 +134,7 @@ def test_timestamp_quality_and_enum_validation() -> None:
 def test_percentages_and_plant_ratings_have_domain_bounds() -> None:
     """Reject impossible percentages and inverter/array combinations."""
     with pytest.raises(ValidationError):
-        PlantHealthRecord(date=date.today(), soiling_loss_pct=100.1, status="soiled")
+        PlantHealthRecord(date=date.today(), soiling_loss_pct=100.1, status="WATCH")
     with pytest.raises(ValidationError):
         ModelHealthResponse(plant_id="plant-1", intervention_rate_pct=100.1, drift_status="stable")
     with pytest.raises(ValidationError):

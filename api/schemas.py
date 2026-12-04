@@ -29,7 +29,7 @@ QualityFlag = Literal["ok", "interpolated", "missing", "fault_suspect", "out_of_
 def normalize_plant_health_status(value: object) -> object:
     """Map persisted lowercase health labels to the API's uppercase labels."""
     return {
-        "clean": "CLEAN",
+        "clean": "OK",
         "soiled": "WATCH",
         "critical_wash_needed": "CLEAN",
         "fault_suspect": "WATCH",

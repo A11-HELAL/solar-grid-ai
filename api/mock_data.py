@@ -67,17 +67,9 @@ def _require_plant(plant_id: str) -> None:
         raise ValueError(f"unknown plant_id: {plant_id}")
 
 
-def _local_day_as_utc(target_date: date, *, right_edge: bool = False) -> pd.DatetimeIndex:
-    """Return local plant hours for a date, normalized to UTC.
-
-    Measurement timestamps use right-edge labels (01:00 through the following
-    midnight), matching the data pipeline's hourly resampling convention.
-    """
-    local_start = pd.Timestamp(datetime.combine(target_date, time.min), tz=_CONFIG.tz)
-    if right_edge:
-        local_start += pd.Timedelta(hours=1)
-    local_hours = pd.date_range(local_start, periods=24, freq="h")
-    return local_hours.tz_convert("UTC")
+def _local_day_as_utc(target_date: date) -> pd.DatetimeIndex:
+    """Return 24 deterministic whole-hour UTC timestamps for a date."""
+    return pd.date_range(pd.Timestamp(target_date, tz="UTC"), periods=24, freq="h")
 
 
 def _utc_timestamp(target_date: date, hour: int) -> datetime:
@@ -148,7 +140,7 @@ def get_measurements(
     measurements to exercise the API's missing-data contract without zero-fill.
     """
     _require_plant(plant_id)
-    timestamps_utc = _local_day_as_utc(target_date, right_edge=True)
+    timestamps_utc = _local_day_as_utc(target_date)
     clear_sky = calculate_clear_sky_power(timestamps_utc, _CONFIG)
     poa = calculate_clear_sky_poa(timestamps_utc, _CONFIG)
 
