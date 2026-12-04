@@ -8,11 +8,13 @@ clear-sky values, and validate every returned record with the API schemas.
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone
+import os
 from pathlib import Path
 from typing import Mapping, Sequence
 
 import numpy as np
 import pandas as pd
+import yaml
 from pydantic import TypeAdapter
 
 from solar_core import PlantConfig, calculate_clear_sky_poa, calculate_clear_sky_power, load_plant_config
@@ -32,8 +34,18 @@ from .schemas import (
 
 
 DEFAULT_REFERENCE_DATE = date(2024, 1, 1)
-_CONFIG_PATH = Path(__file__).resolve().parent.parent / "plant_config.yaml"
-_CONFIG: PlantConfig = load_plant_config(_CONFIG_PATH)
+_DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "plant_config.yaml"
+_CONFIG_PATH = Path(os.getenv("SOLAR_GRID_CONFIG", str(_DEFAULT_CONFIG_PATH)))
+_CONFIG: PlantConfig = (
+    load_plant_config(_CONFIG_PATH) if _CONFIG_PATH.exists() else PlantConfig()
+)
+if _CONFIG_PATH.exists():
+    _CONFIG_DOCUMENT = yaml.safe_load(_CONFIG_PATH.read_text(encoding="utf-8"))
+    _PLANT_NAME = str(_CONFIG_DOCUMENT.get("plant", {}).get("name", "DKA Solar Centre Site 14"))
+else:
+    _PLANT_NAME = "DKA Solar Centre Site 14"
+_MAX_HEALTH_DAYS = 365
+_MAX_BATCH_SIZE = 1000
 
 __all__ = [
     "DEFAULT_REFERENCE_DATE",
@@ -55,9 +67,15 @@ def _require_plant(plant_id: str) -> None:
         raise ValueError(f"unknown plant_id: {plant_id}")
 
 
-def _local_day_as_utc(target_date: date) -> pd.DatetimeIndex:
-    """Return the 24 local plant hours for a date, normalized to UTC."""
+def _local_day_as_utc(target_date: date, *, right_edge: bool = False) -> pd.DatetimeIndex:
+    """Return local plant hours for a date, normalized to UTC.
+
+    Measurement timestamps use right-edge labels (01:00 through the following
+    midnight), matching the data pipeline's hourly resampling convention.
+    """
     local_start = pd.Timestamp(datetime.combine(target_date, time.min), tz=_CONFIG.tz)
+    if right_edge:
+        local_start += pd.Timedelta(hours=1)
     local_hours = pd.date_range(local_start, periods=24, freq="h")
     return local_hours.tz_convert("UTC")
 
@@ -85,7 +103,7 @@ def get_plants() -> list[PlantResponse]:
     return [
         PlantResponse(
             plant_id=_CONFIG.plant_id,
-            name="DKA Solar Centre Site 14",
+            name=_PLANT_NAME,
             capacity_kwp=_CONFIG.capacity_kwp,
             inverter_max_kw=_CONFIG.inverter_ac_cap_kw,
         )
@@ -130,18 +148,22 @@ def get_measurements(
     measurements to exercise the API's missing-data contract without zero-fill.
     """
     _require_plant(plant_id)
-    timestamps_utc = _local_day_as_utc(target_date)
+    timestamps_utc = _local_day_as_utc(target_date, right_edge=True)
     clear_sky = calculate_clear_sky_power(timestamps_utc, _CONFIG)
     poa = calculate_clear_sky_poa(timestamps_utc, _CONFIG)
 
     records: list[MeasurementRecord] = []
+    local_hours = timestamps_utc.tz_convert(_CONFIG.tz)
     for hour, timestamp in enumerate(timestamps_utc):
-        if hour == 3:
+        is_missing = local_hours[hour].hour == 3
+        is_night = float(clear_sky.iloc[hour]) < _CONFIG.night_threshold_kw
+        if is_missing:
             records.append(
                 MeasurementRecord(
                     ts_utc=timestamp.to_pydatetime(),
                     power_kw=None,
                     poa_wm2=None,
+                    temp_module_c=None,
                     quality_flag="missing",
                 )
             )
@@ -155,7 +177,8 @@ def get_measurements(
                 ts_utc=timestamp.to_pydatetime(),
                 power_kw=_as_float(power_kw),
                 poa_wm2=_as_float(poa.iloc[hour]),
-                quality_flag="ok",
+                temp_module_c=None,
+                quality_flag="night" if is_night else "ok",
             )
         )
     return records
@@ -174,13 +197,14 @@ def get_plant_health(
     records: list[PlantHealthRecord] = []
     for offset in range(days - 1, -1, -1):
         record_date = end_date - timedelta(days=offset)
-        loss = min(100.0, 1.5 + (days - 1 - offset) * 0.05)
-        status = "OK" if loss < 2.0 else "WATCH"
+        loss = min(100.0, 1.5 + (record_date.toordinal() % 100) * 0.05)
+        status = "CLEAN" if loss >= 4.0 else "WATCH" if loss >= 2.0 else "OK"
+        reference_pr = 0.96
         records.append(
             PlantHealthRecord(
                 date=record_date,
-                pr_tc_daily=_as_float(0.96 - loss / 200.0),
-                pr_smooth=_as_float(0.96 - loss / 220.0),
+                pr_tc_daily=_as_float(reference_pr * (1.0 - loss / 100.0)),
+                pr_smooth=_as_float(reference_pr * (1.0 - loss / 100.0)),
                 soiling_loss_pct=_as_float(loss),
                 status=status,
             )
@@ -217,9 +241,11 @@ def get_alerts(
     return fixtures[:limit]
 
 
-def get_model_health(plant_id: str = _CONFIG.plant_id) -> ModelHealthResponse:
+def get_model_health(plant_id: str = _CONFIG.plant_id, days: int = 7) -> ModelHealthResponse:
     """Return deterministic mock monitoring metrics, not model evaluation output."""
     _require_plant(plant_id)
+    if days < 1 or days > _MAX_HEALTH_DAYS:
+        raise ValueError(f"days must be between 1 and {_MAX_HEALTH_DAYS}")
     return ModelHealthResponse(
         plant_id=plant_id,
         intervention_rate_pct=2.5,
@@ -232,5 +258,13 @@ def validate_measurement_batch(
     records: Sequence[MeasurementRecord | Mapping[str, object]],
 ) -> MeasurementIngestResponse:
     """Validate an incoming batch without persisting or mutating it."""
-    validated = TypeAdapter(MeasurementBatchRequest).validate_python(list(records))
+    materialized = list(records)
+    if not materialized:
+        raise ValueError("measurement batch must not be empty")
+    if len(materialized) > _MAX_BATCH_SIZE:
+        raise ValueError(f"measurement batch must not exceed {_MAX_BATCH_SIZE} records")
+    validated = TypeAdapter(MeasurementBatchRequest).validate_python(materialized)
+    timestamps = [record.ts_utc for record in validated]
+    if len(set(timestamps)) != len(timestamps):
+        raise ValueError("measurement batch contains duplicate UTC timestamps")
     return MeasurementIngestResponse(status="accepted", records_received=len(validated))
