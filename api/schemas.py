@@ -3,7 +3,7 @@
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 
 def reject_blank(value: str) -> str:
@@ -23,8 +23,22 @@ def require_utc_timestamp(value: datetime) -> datetime:
 NonEmptyString = Annotated[str, Field(min_length=1), AfterValidator(reject_blank)]
 NonNegativeFloat = Annotated[float, Field(ge=0)]
 UTCTimestamp = Annotated[datetime, AfterValidator(require_utc_timestamp)]
-QualityFlag = Literal["ok", "interpolated", "missing", "fault_suspect", "out_of_range"]
-PlantHealthStatus = Literal["OK", "WATCH", "CLEAN"]
+QualityFlag = Literal["ok", "interpolated", "missing", "fault_suspect", "out_of_range", "night"]
+
+
+def normalize_plant_health_status(value: object) -> object:
+    """Map persisted lowercase health labels to the API's uppercase labels."""
+    return {
+        "clean": "OK",
+        "soiled": "WATCH",
+        "critical_wash_needed": "CLEAN",
+        "fault_suspect": "WATCH",
+    }.get(value, value)
+
+
+PlantHealthStatus = Annotated[
+    Literal["OK", "WATCH", "CLEAN"], BeforeValidator(normalize_plant_health_status)
+]
 AlertSeverity = Literal["INFO", "WARNING", "CRITICAL"]
 
 
@@ -89,7 +103,18 @@ class MeasurementRecord(APIModel):
     ts_utc: UTCTimestamp
     power_kw: float | None = None
     poa_wm2: float | None = None
+    temp_module_c: float | None = None
     quality_flag: QualityFlag
+
+    @model_validator(mode="after")
+    def validate_quality_readings(self) -> "MeasurementRecord":
+        """Keep missing and valid telemetry quality states internally consistent."""
+        readings_missing = self.power_kw is None and self.poa_wm2 is None
+        if self.quality_flag == "missing" and not readings_missing:
+            raise ValueError("missing measurements must have null power_kw and poa_wm2")
+        if self.quality_flag == "ok" and readings_missing:
+            raise ValueError("ok measurements must include power_kw and poa_wm2")
+        return self
 
 
 class MeasurementIngestResponse(APIModel):
