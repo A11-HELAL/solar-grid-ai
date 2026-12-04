@@ -24,7 +24,7 @@ NonEmptyString = Annotated[str, Field(min_length=1), AfterValidator(reject_blank
 NonNegativeFloat = Annotated[float, Field(ge=0)]
 UTCTimestamp = Annotated[datetime, AfterValidator(require_utc_timestamp)]
 QualityFlag = Literal["ok", "interpolated", "missing", "fault_suspect", "out_of_range"]
-PlantHealthStatus = Literal["clean", "soiled", "critical_wash_needed", "fault_suspect"]
+PlantHealthStatus = Literal["OK", "WATCH", "CLEAN"]
 AlertSeverity = Literal["INFO", "WARNING", "CRITICAL"]
 
 
@@ -62,9 +62,9 @@ class ForecastPoint(APIModel):
 
     hour: Annotated[int, Field(ge=0, le=23)]
     predicted_kw: NonNegativeFloat
-    raw_model_kw: float = None
+    raw_model_kw: float | None = None
     clear_sky_kw: NonNegativeFloat
-    guardrail_activated: bool = None
+    guardrail_activated: bool | None = None
 
 
 class ForecastResponse(APIModel):

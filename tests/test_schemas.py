@@ -44,7 +44,7 @@ def test_all_response_schemas_accept_valid_contract_values() -> None:
     PlantHealthRecord(
         date=date(2026, 12, 4),
         soiling_loss_pct=4.0,
-        status="soiled",
+        status="WATCH",
     )
     AlertResponse(
         id=1,
@@ -87,12 +87,18 @@ def test_forecast_requires_ordered_full_day() -> None:
         ForecastResponse(plant_id="plant-1", date=date.today(), forecast=points)
 
 
-def test_guardrail_allows_negative_raw_prediction_but_not_explicit_null() -> None:
-    """Raw model output may be negative, while omitted non-null fields stay non-null."""
+def test_guardrail_allows_negative_raw_prediction_and_null_round_trip() -> None:
+    """Raw model output may be negative and nullable DB values round-trip."""
     point = ForecastPoint(hour=0, predicted_kw=0.0, raw_model_kw=-0.5, clear_sky_kw=1.0)
     assert point.raw_model_kw == -0.5
-    with pytest.raises(ValidationError):
-        ForecastPoint(hour=0, predicted_kw=0.0, raw_model_kw=None, clear_sky_kw=1.0)
+    nullable_point = ForecastPoint(
+        hour=0,
+        predicted_kw=0.0,
+        raw_model_kw=None,
+        clear_sky_kw=1.0,
+        guardrail_activated=None,
+    )
+    assert ForecastPoint.model_validate(nullable_point.model_dump()) == nullable_point
 
 
 def test_measurement_allows_negative_out_of_range_values_and_nullable_rows() -> None:
