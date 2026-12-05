@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 try:
     import psycopg
+    from psycopg.errors import CheckViolation
 except ImportError:
     psycopg = None
 
