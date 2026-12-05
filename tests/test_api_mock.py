@@ -5,7 +5,7 @@ from datetime import date
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.mock_data import get_plant_health, validate_measurement_batch
+from api.mock_data import get_measurements, get_plant_health, validate_measurement_batch
 
 
 client = TestClient(app)
@@ -15,7 +15,7 @@ VALID_RECORD = {
     "ts_utc": "2024-01-01T00:00:00Z",
     "power_kw": 0.0,
     "poa_wm2": 0.0,
-    "quality_flag": "night",
+    "quality_flag": "ok",
 }
 
 
@@ -54,6 +54,14 @@ def test_invalid_query_and_body_return_unprocessable_entity(monkeypatch) -> None
     assert client.get(f"/api/v1/plants/{PLANT_ID}/forecast", params={"date": "bad"}).status_code == 422
     assert client.get(f"/api/v1/plants/{PLANT_ID}/health", params={"days": 0}).status_code == 422
     assert client.post(f"/api/v1/plants/{PLANT_ID}/measurements", json=[]).status_code == 422
+
+
+def test_zero_power_measurements_use_ok_quality_flag() -> None:
+    """Nighttime zero-power fixtures use the canonical valid quality flag."""
+    records = get_measurements(PLANT_ID, date(2024, 1, 1))
+    zero_power_records = [record for record in records if record.power_kw == 0.0]
+    assert zero_power_records
+    assert all(record.quality_flag == "ok" for record in zero_power_records)
 
 
 def test_measurement_batch_rejects_duplicate_normalized_timestamps() -> None:

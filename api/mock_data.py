@@ -148,7 +148,6 @@ def get_measurements(
     local_hours = timestamps_utc.tz_convert(_CONFIG.tz)
     for hour, timestamp in enumerate(timestamps_utc):
         is_missing = local_hours[hour].hour == 3
-        is_night = float(clear_sky.iloc[hour]) < _CONFIG.night_threshold_kw
         if is_missing:
             records.append(
                 MeasurementRecord(
@@ -170,7 +169,7 @@ def get_measurements(
                 power_kw=_as_float(power_kw),
                 poa_wm2=_as_float(poa.iloc[hour]),
                 temp_module_c=None,
-                quality_flag="night" if is_night else "ok",
+                quality_flag="ok",
             )
         )
     return records

@@ -122,6 +122,8 @@ def test_timestamp_quality_and_enum_validation() -> None:
     with pytest.raises(ValidationError):
         MeasurementRecord(ts_utc="2026-12-04T00:00:00Z", quality_flag="unknown")
     with pytest.raises(ValidationError):
+        PlantHealthRecord(date=date.today(), soiling_loss_pct=0.0, status="fault_suspect")
+    with pytest.raises(ValidationError):
         AlertResponse(
             id=1,
             ts_utc="2026-12-04T00:00:00Z",
