@@ -17,7 +17,7 @@ The repository is structured as an **8-Room Decoupled Monolith**. The use of a g
 | **Room 5** | `worker/` | Scheduled out-of-band operational jobs (`replay_job`, `soiling_job`, `forecast_job`). | Walking-skeleton contract stubs (Sprint 2). |
 | **Room 6** | `api/` | Read-only FastAPI service exposing 8 analytical endpoints (`docs/openapi.json`), `MOCK=1` fixture mode. | Health endpoint active; verified against OpenAPI contract (1 passing test). |
 | **Room 7** | `ui/` | React 18 + Vite + Recharts analytical dashboard (3 views: Overview, Forecast & Health, Anomaly Deep Dive). | Scaffolded walking skeleton (Sprint 2). |
-| **Room 8** | `tests/` | Test suite: monorepo layout, OpenAPI contract validation, immutable config validation, weather ingest, physics & solstice golden tests, feature engineering, metamorphic QA gate (MR1-MR8). | 145 passing tests; 7 PostgreSQL tests skipped locally without a database. |
+| **Room 8** | `tests/` | Test suite: monorepo layout, OpenAPI contract validation, immutable config validation, weather ingest, physics & solstice golden tests, feature engineering, metamorphic QA gate (MR1-MR8). | 152 passing tests. |
 
 ### Operational Directories
 - `data/raw/`: Raw telemetry files (DKASC 5-min CSV, Open-Meteo hourly weather CSV).
@@ -46,7 +46,7 @@ Codified in `plant_config.yaml` and loaded via `solar_core.config.load_plant_con
 
 ## 3. Current Implementation Status (Sprint 1-2)
 
-The monorepo currently passes **145 tests** in `pytest`; 7 PostgreSQL integration tests are skipped locally when no test database is configured:
+The monorepo currently passes **152 tests** in `pytest`:
 1. `packages/solar_core/config.py`: Complete immutable `PlantConfig` dataclass (`frozen=True`) and physical boundary validation in `load_plant_config` (15 unit tests passing).
 2. `packages/solar_core/physics.py` & `packages/solar_core/__init__.py`: Pure solar position, transposed clear-sky POA, Faiman cell temperature, calibrated/derated clear-sky power (with `< night_threshold_kw` twilight clamping), `is_night`, and backward-compatibility wrappers (64 unit, MR4, solstice golden, and AST purity tests passing).
 3. `packages/solar_core/features.py` & `packages/solar_core/__init__.py`: Locked 16-column `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, pure `build_features` (Faiman `temp_module_c`, night-zeroed `kc`, UTC cyclical encodings, mixed-offset ISO & alias support), `make_target` (`r` & `sample_weight`), and `extract_features` wrapper (39 tests passing).

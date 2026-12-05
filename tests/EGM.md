@@ -30,8 +30,8 @@
 
 ---
 
-## 3. Current Implementation Status (128 Passing Tests)
-The test suite currently runs **128 passing tests** under `pytest`:
+## 3. Current Implementation Status (152 Passing Tests)
+The test suite currently runs **152 passing tests** under `pytest`:
 - **`test_physics.py` (64 passing tests)**:
   - Validates UTC enforcement, `Australia/Darwin` normalization (MR5), duplicate/unsorted timestamp behavior, and all-night series handling.
   - Validates Faiman cell temperature against `pvlib.temperature.faiman` (`wind_speed_ms=None` -> `0.0 m/s` fallback) and strict `ValueError` bounds.
