@@ -1,0 +1,1427 @@
+/* ================================================================== */
+/* Dashboard                                                          */
+/* ================================================================== */
+
+.dashboard-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.88fr) minmax(290px, 0.82fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: stretch;
+}
+
+.forecast-card {
+  min-height: 430px;
+  display: flex;
+  flex-direction: column;
+}
+
+.forecast-card .card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.forecast-chart {
+  width: 100%;
+  height: 326px;
+  margin-top: 4px;
+}
+
+.forecast-card__summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(38, 59, 89, 0.42);
+}
+
+.forecast-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.forecast-stat__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot, var(--green));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--dot, var(--green)) 65%, transparent);
+}
+
+.forecast-stat__label {
+  font-size: 9.5px;
+  color: #6f89a5;
+}
+
+.forecast-stat__value {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cfdeed;
+  font-variant-numeric: tabular-nums;
+}
+
+.plant-status-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.plant-status-card .card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.plant-status__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 3px 0 6px;
+}
+
+.plant-status__metrics {
+  flex: 1;
+  min-width: 0;
+}
+
+.plant-status__metrics .metric-row {
+  padding: 9px 0;
+}
+
+.status-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(38, 59, 89, 0.8), transparent);
+}
+
+.plant-status__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.plant-status__footer-copy {
+  font-size: 9.5px;
+  color: #6e88a3;
+}
+
+/* Bottom three cards */
+
+.dashboard-bottom {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.overview-card__body {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.panel-thumb {
+  width: 96px;
+  flex: 0 0 96px;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid rgba(57, 149, 255, 0.18);
+  background: #0a1a2e;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.23);
+}
+
+.panel-thumb svg {
+  width: 100%;
+  height: auto;
+}
+
+.overview-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.overview-copy__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.overview-copy__label {
+  font-size: 10px;
+  color: #829ab4;
+}
+
+.overview-copy__value {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #eff7ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-copy .progress {
+  margin-top: 7px;
+}
+
+.overview-copy__hint {
+  margin-top: 5px;
+  font-size: 9.5px;
+  color: #6e88a3;
+}
+
+.overview-copy__recommendation {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(54, 230, 160, 0.14);
+  background: rgba(54, 230, 160, 0.055);
+}
+
+.overview-copy__recommendation-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(54, 230, 160, 0.14);
+  color: var(--green);
+}
+
+.overview-copy__recommendation-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.overview-copy__recommendation-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8cf3c9;
+}
+
+.overview-copy__recommendation-sub {
+  font-size: 8.5px;
+  color: #6b9e8b;
+}
+
+.alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.alert-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(38, 59, 89, 0.36);
+}
+
+.alert-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.alert-row__icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--alert-soft, rgba(148, 163, 184, 0.08));
+  color: var(--alert-color, #9db0c6);
+  border: 1px solid color-mix(in srgb, var(--alert-color, #9db0c6) 18%, transparent);
+}
+
+.alert-row__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.alert-row--warning {
+  --alert-color: var(--yellow);
+  --alert-soft: rgba(245, 197, 66, 0.08);
+}
+
+.alert-row--danger {
+  --alert-color: var(--red);
+  --alert-soft: rgba(240, 82, 101, 0.08);
+}
+
+.alert-row--info {
+  --alert-color: var(--blue);
+  --alert-soft: rgba(57, 149, 255, 0.08);
+}
+
+.alert-row--success {
+  --alert-color: var(--green);
+  --alert-soft: rgba(54, 230, 160, 0.08);
+}
+
+.alert-row__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-row__title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #dbe7f3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alert-row__message {
+  margin-top: 1px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: #748da7;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.alert-row__time {
+  flex: 0 0 auto;
+  font-size: 8.5px;
+  color: #607a96;
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+.insight-card {
+  overflow: hidden;
+  background:
+    radial-gradient(380px 220px at 105% -12%, rgba(245, 197, 66, 0.12), transparent 65%),
+    radial-gradient(260px 200px at 5% 110%, rgba(54, 230, 160, 0.075), transparent 65%),
+    linear-gradient(155deg, #172a47 0%, #14243d 45%, #101f36 100%);
+}
+
+.insight-card::before {
+  content: "";
+  position: absolute;
+  right: -52px;
+  bottom: -60px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 197, 66, 0.09);
+  box-shadow:
+    0 0 0 21px rgba(245, 197, 66, 0.025),
+    0 0 0 43px rgba(245, 197, 66, 0.018),
+    0 0 0 64px rgba(245, 197, 66, 0.012);
+  pointer-events: none;
+}
+
+.insight-card .card__body {
+  position: relative;
+  z-index: 1;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+}
+
+.insight-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.insight-card__icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(245, 197, 66, 0.11);
+  border: 1px solid rgba(245, 197, 66, 0.2);
+  color: var(--yellow);
+  box-shadow: 0 0 20px rgba(245, 197, 66, 0.1);
+}
+
+.insight-card__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.insight-card__text {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #d4e2f0;
+  max-width: 260px;
+}
+
+.insight-card__text strong {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.insight-card__label {
+  margin-top: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #758ea9;
+}
+
+.insight-chart {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.insight-chart svg {
+  width: 132px;
+  height: 45px;
+  flex: 0 0 auto;
+  opacity: 0.9;
+}
+
+.insight-chart__meta {
+  text-align: right;
+}
+
+.insight-chart__value {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-chart__label {
+  font-size: 8.5px;
+  color: #6d89a5;
+  letter-spacing: 0.04em;
+}
+
+/* ================================================================== */
+/* Plant health                                                       */
+/* ================================================================== */
+
+.health-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plant-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(38, 59, 89, 0.85);
+  background: rgba(20, 36, 61, 0.62);
+  color: #cfdeec;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.plant-selector svg {
+  width: 14px;
+  height: 14px;
+  color: var(--green);
+}
+
+.plant-selector__label {
+  color: #66809c;
+  font-weight: 500;
+}
+
+.health-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 0.8fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.trend-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.trend-chart {
+  width: 100%;
+  height: 342px;
+  margin-top: 2px;
+}
+
+.soiling-analysis-card .card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.soiling-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(38, 59, 89, 0.55);
+  background: rgba(7, 20, 38, 0.24);
+}
+
+.soiling-readout__label {
+  font-size: 10px;
+  color: #8098b2;
+}
+
+.soiling-readout__value {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: #f3f9ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.soiling-readout__value small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: #7e96b0;
+}
+
+.soiling-readout__meta {
+  text-align: right;
+}
+
+.soiling-readout__threshold {
+  font-size: 9.5px;
+  color: #7b93ad;
+}
+
+.soiling-readout__threshold strong {
+  color: var(--yellow);
+  font-size: 12px;
+}
+
+.soiling-scale {
+  margin-top: 2px;
+}
+
+.soiling-scale__track {
+  position: relative;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(54, 230, 160, 0.55) 0%,
+    rgba(54, 230, 160, 0.55) 35%,
+    rgba(245, 197, 66, 0.55) 55%,
+    rgba(240, 82, 101, 0.55) 100%
+  );
+  opacity: 0.75;
+  overflow: visible;
+}
+
+.soiling-scale__track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(7, 20, 38, 0.8) 0 1px,
+    transparent 1px 10%
+  );
+}
+
+.soiling-scale__marker {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 17px;
+  border-radius: 3px;
+  background: #f4fbff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.65);
+  transform: translateX(-50%);
+  z-index: 2;
+  transition: left 0.7s cubic-bezier(0.22, 0.8, 0.32, 1);
+}
+
+.soiling-scale__threshold {
+  position: absolute;
+  top: -6px;
+  width: 1px;
+  height: 21px;
+  border-left: 1px dashed rgba(245, 197, 66, 0.9);
+  transform: translateX(-50%);
+  z-index: 1;
+}
+
+.soiling-scale__labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 7px;
+  font-size: 8.5px;
+  color: #68829e;
+}
+
+.soiling-scale__labels strong {
+  color: var(--yellow);
+  font-weight: 600;
+}
+
+.analysis-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.analysis-stat {
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(38, 59, 89, 0.5);
+  background: rgba(7, 20, 38, 0.22);
+}
+
+.analysis-stat__label {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #657f9b;
+}
+
+.analysis-stat__value {
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: #e8f3ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-stat__value--green {
+  color: var(--green);
+}
+
+.analysis-stat__value--yellow {
+  color: var(--yellow);
+}
+
+.analysis-stat__value--red {
+  color: var(--red);
+}
+
+.recovery-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(54, 230, 160, 0.2);
+  background: linear-gradient(110deg, rgba(54, 230, 160, 0.085), rgba(54, 230, 160, 0.025));
+}
+
+.recovery-callout__icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(54, 230, 160, 0.13);
+  color: var(--green);
+}
+
+.recovery-callout__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.recovery-callout__title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8df4ca;
+}
+
+.recovery-callout__text {
+  margin-top: 1px;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #72a992;
+}
+
+.alert-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.alert-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #7e96b0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.alert-legend__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dot, var(--blue));
+}
+
+.health-alerts {
+  margin-top: 16px;
+}
+
+.health-alerts__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.health-alerts__filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.alert-type-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--alert-soft, rgba(148, 163, 184, 0.08));
+  color: var(--alert-color, #9db0c6);
+  border: 1px solid color-mix(in srgb, var(--alert-color, #9db0c6) 16%, transparent);
+}
+
+.alert-type-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.alert-type-icon--soil {
+  --alert-color: var(--yellow);
+  --alert-soft: rgba(245, 197, 66, 0.08);
+}
+
+.alert-type-icon--fault {
+  --alert-color: var(--red);
+  --alert-soft: rgba(240, 82, 101, 0.08);
+}
+
+.alert-type-icon--clip {
+  --alert-color: var(--blue);
+  --alert-soft: rgba(57, 149, 255, 0.08);
+}
+
+.alert-type-icon--system {
+  --alert-color: var(--green);
+  --alert-soft: rgba(54, 230, 160, 0.08);
+}
+
+.alert-type-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.alert-type-cell__label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #d3e1ef;
+}
+
+.alert-type-cell__sub {
+  font-size: 8.5px;
+  color: #647e9a;
+}
+
+.cleaning-row {
+  background: linear-gradient(90deg, rgba(245, 197, 66, 0.035), transparent) !important;
+}
+
+/* ================================================================== */
+/* Model health                                                       */
+/* ================================================================== */
+
+.model-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.model-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(54, 230, 160, 0.22);
+  background: rgba(54, 230, 160, 0.065);
+  color: #a9f8d6;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.model-active-chip svg {
+  width: 14px;
+  height: 14px;
+  color: var(--green);
+}
+
+.model-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ablation-card {
+  margin-top: 16px;
+}
+
+.ablation-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 0;
+}
+
+.metric-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid rgba(38, 59, 89, 0.8);
+  background: rgba(7, 20, 38, 0.38);
+}
+
+.metric-tabs__button {
+  height: 27px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #7d95af;
+  font-size: 9.5px;
+  font-weight: 600;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.metric-tabs__button:hover {
+  color: #c7d6e6;
+}
+
+.metric-tabs__button--active {
+  background: rgba(54, 230, 160, 0.12);
+  color: #8cf4c9;
+  box-shadow: inset 0 0 0 1px rgba(54, 230, 160, 0.16);
+}
+
+.ablation-chart {
+  width: 100%;
+  height: 310px;
+  margin-top: 4px;
+}
+
+.ablation-chart-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 9px;
+  color: #6b84a0;
+}
+
+.ablation-chart-note svg {
+  width: 11px;
+  height: 11px;
+  color: var(--yellow);
+}
+
+.ablation-table {
+  margin-top: 14px;
+}
+
+.model-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-id-chip {
+  min-width: 28px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--model-color, #9db0c6) 24%, transparent);
+  background: color-mix(in srgb, var(--model-color, #9db0c6) 9%, transparent);
+  color: var(--model-color, #9db0c6);
+  font-family: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.model-name-cell__copy {
+  min-width: 0;
+}
+
+.model-name-cell__name {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #d3e2f0;
+}
+
+.model-name-cell__desc {
+  font-size: 8.5px;
+  color: #6d86a1;
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.physics-gate-banner {
+  margin-top: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(420px 260px at 90% -10%, rgba(54, 230, 160, 0.1), transparent 65%),
+    linear-gradient(155deg, #172a47 0%, #14243d 48%, #101f36 100%);
+}
+
+.physics-gate-banner--failed {
+  background:
+    radial-gradient(420px 260px at 90% -10%, rgba(240, 82, 101, 0.1), transparent 65%),
+    linear-gradient(155deg, #172a47 0%, #14243d 48%, #101f36 100%);
+}
+
+.physics-gate-banner .card__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 26px;
+  align-items: center;
+  padding: 22px 24px;
+}
+
+.gate-copy__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #78e9bb;
+}
+
+.physics-gate-banner--failed .gate-copy__eyebrow {
+  color: #ff9aa7;
+}
+
+.gate-copy__title {
+  font-family: var(--font-display);
+  font-size: clamp(21px, 2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: #f5fbff;
+}
+
+.gate-copy__subtitle {
+  margin-top: 5px;
+  max-width: 480px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #92a8bf;
+}
+
+.gate-stats {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.gate-stat {
+  min-width: 72px;
+}
+
+.gate-stat__label {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #68829e;
+}
+
+.gate-stat__value {
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: #eff7ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-stat__value--green {
+  color: var(--green);
+}
+
+.gate-stat__value--yellow {
+  color: var(--yellow);
+}
+
+.gate-stat__value--red {
+  color: var(--red);
+}
+
+.gate-progress {
+  width: 200px;
+  flex: 0 0 auto;
+}
+
+.gate-progress__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 9px;
+  color: #7892ad;
+}
+
+.gate-progress__row strong {
+  color: #dceaf7;
+  font-size: 11px;
+}
+
+.gate-progress__threshold {
+  position: relative;
+  margin-top: 5px;
+  font-size: 8.5px;
+  color: #6e88a3;
+  text-align: right;
+}
+
+.gate-progress__threshold strong {
+  color: var(--yellow);
+}
+
+.physics-section {
+  margin-top: 20px;
+}
+
+.physics-section__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.physics-section__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #edf5fe;
+}
+
+.physics-section__subtitle {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #6f89a5;
+}
+
+.physics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.physics-card {
+  position: relative;
+  min-height: 158px;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 13px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(38, 59, 89, 0.7);
+  background:
+    radial-gradient(180px 110px at 100% 0%, rgba(54, 230, 160, 0.035), transparent 65%),
+    linear-gradient(150deg, rgba(25, 43, 71, 0.78), rgba(15, 30, 51, 0.86));
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.physics-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(54, 230, 160, 0.3);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
+}
+
+.physics-card--fail {
+  background:
+    radial-gradient(180px 110px at 100% 0%, rgba(240, 82, 101, 0.05), transparent 65%),
+    linear-gradient(150deg, rgba(25, 43, 71, 0.78), rgba(15, 30, 51, 0.86));
+}
+
+.physics-card--fail:hover {
+  border-color: rgba(240, 82, 101, 0.32);
+}
+
+.physics-card--unavailable {
+  opacity: 0.72;
+}
+
+.physics-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.physics-card__id {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(57, 149, 255, 0.2);
+  background: rgba(57, 149, 255, 0.07);
+  color: #85bfff;
+  font-family: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.physics-card__name {
+  margin-top: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #dce9f6;
+}
+
+.physics-card__desc {
+  margin-top: 4px;
+  font-size: 9px;
+  line-height: 1.45;
+  color: #6f89a5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.physics-card__footer {
+  margin-top: auto;
+  padding-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.physics-card__success {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  color: #7992ad;
+  font-variant-numeric: tabular-nums;
+}
+
+.physics-bar {
+  flex: 1;
+  max-width: 72px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.12);
+  overflow: hidden;
+}
+
+.physics-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  box-shadow: 0 0 7px rgba(54, 230, 160, 0.5);
+}
+
+.physics-bar--fail span {
+  background: var(--red);
+  box-shadow: 0 0 7px rgba(240, 82, 101, 0.5);
+}
+
+.physics-bar--unavailable span {
+  background: #58718e;
+  box-shadow: none;
+}
+
+.status-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(38, 59, 89, 0.6);
+  background: rgba(7, 20, 38, 0.25);
+  color: #8ea5bd;
+  font-size: 10.5px;
+}
+
+.status-message svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
+.status-message--success {
+  border-color: rgba(54, 230, 160, 0.18);
+  background: rgba(54, 230, 160, 0.045);
+  color: #81daba;
+}
+
+.status-message--success svg {
+  color: var(--green);
+}
+
+.status-message--danger {
+  border-color: rgba(240, 82, 101, 0.2);
+  background: rgba(240, 82, 101, 0.05);
+  color: #e69aa4;
+}
+
+.status-message--danger svg {
+  color: var(--red);
+}
+
+/* responsive */
+
+@media (max-width: 1360px) {
+  .physics-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .plant-status__body {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .plant-status__metrics {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1180px) {
+  .dashboard-main,
+  .health-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .plant-status__body {
+    flex-direction: row;
+  }
+
+  .plant-status__metrics {
+    width: auto;
+  }
+
+  .dashboard-bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bottom-card--insight {
+    grid-column: 1 / -1;
+  }
+
+  .model-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .physics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .physics-gate-banner .card__body {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .gate-progress {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .ablation-card__header {
+    flex-direction: column;
+  }
+
+  .metric-tabs {
+    width: 100%;
+  }
+
+  .metric-tabs__button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .dashboard-main {
+    margin-top: 14px;
+  }
+
+  .forecast-chart {
+    height: 270px;
+  }
+
+  .trend-chart {
+    height: 280px;
+  }
+
+  .ablation-chart {
+    height: 260px;
+  }
+
+  .dashboard-bottom {
+    grid-template-columns: 1fr;
+  }
+
+  .bottom-card--insight {
+    grid-column: auto;
+  }
+
+  .plant-status__body {
+    flex-direction: column;
+  }
+
+  .plant-status__metrics {
+    width: 100%;
+  }
+
+  .forecast-card {
+    min-height: 0;
+  }
+
+  .forecast-card__summary {
+    gap: 10px;
+  }
+
+  .health-alerts__header {
+    flex-direction: column;
+  }
+
+  .health-alerts__filters {
+    width: 100%;
+  }
+
+  .health-alerts__filters .input-wrap,
+  .health-alerts__filters .select {
+    flex: 1 1 100%;
+  }
+
+  .model-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .physics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .physics-gate-banner .card__body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .gate-stats {
+    gap: 16px;
+  }
+
+  .physics-section__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .overview-card__body {
+    align-items: flex-start;
+  }
+
+  .panel-thumb {
+    width: 80px;
+    flex-basis: 80px;
+  }
+
+  .soiling-readout__value {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 480px) {
+  .overview-card__body {
+    flex-direction: column;
+  }
+
+  .panel-thumb {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .analysis-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .plant-selector {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .model-active-chip {
+    width: 100%;
+  }
+
+  .gate-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

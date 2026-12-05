@@ -1,0 +1,1 @@
+export { SolarPanelArt } from "./Primitives";
