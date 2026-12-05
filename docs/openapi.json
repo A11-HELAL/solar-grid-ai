@@ -123,9 +123,13 @@
                     "type": "object",
                     "properties": {
                       "ts_utc": { "type": "string", "format": "date-time" },
-                      "power_kw": { "type": "number" },
-                      "poa_wm2": { "type": "number" },
-                      "quality_flag": { "type": "string" }
+                      "power_kw": { "type": "number", "nullable": true },
+                      "poa_wm2": { "type": "number", "nullable": true },
+                      "temp_module_c": { "type": "number", "nullable": true },
+                      "quality_flag": {
+                        "type": "string",
+                        "enum": ["ok", "interpolated", "missing", "fault_suspect", "out_of_range", "night"]
+                      }
                     },
                     "required": ["ts_utc", "quality_flag"]
                   }
@@ -137,7 +141,7 @@
       },
       "post": {
         "summary": "Ingest Telemetry Batch",
-        "description": "Idempotent ingestion webhook for telemetry records",
+        "description": "Validate telemetry batch without persisting records",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
         ],
@@ -152,9 +156,13 @@
                   "type": "object",
                   "properties": {
                     "ts_utc": { "type": "string", "format": "date-time" },
-                    "power_kw": { "type": "number" },
-                    "poa_wm2": { "type": "number" },
-                    "quality_flag": { "type": "string" }
+                    "power_kw": { "type": "number", "nullable": true },
+                    "poa_wm2": { "type": "number", "nullable": true },
+                    "temp_module_c": { "type": "number", "nullable": true },
+                    "quality_flag": {
+                      "type": "string",
+                      "enum": ["ok", "interpolated", "missing", "fault_suspect", "out_of_range", "night"]
+                    }
                   },
                   "required": ["ts_utc", "quality_flag"]
                 }
@@ -164,7 +172,7 @@
         },
         "responses": {
           "202": {
-            "description": "Batch accepted for processing",
+            "description": "Batch accepted for validation",
             "content": {
               "application/json": {
                 "schema": {

@@ -18,14 +18,14 @@
 
 | Method | Endpoint | Purpose | Key Parameters / Body |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/health` | Health & DB connectivity probe | Returns `{ "status": "ok", "version": "1.1.0" }` |
+| `GET` | `/api/v1/health` | Service health response | Returns `{ "status": "ok", "version": "1.1.0" }`; mock mode does not perform a live DB probe |
 | `GET` | `/api/v1/plants` | Plant metadata & nameplate configuration | Returns list of configured plants (`dka_01`) |
-| `GET` | `/api/v1/plants/{id}/forecast` | 24-48h day-ahead forecast with guardrails | `start_date`, `end_date`, `model_version` |
-| `GET` | `/api/v1/plants/{id}/measurements` | Historical telemetry time series | `start_date`, `end_date`, `limit` |
-| `POST` | `/api/v1/plants/{id}/measurements` | Telemetry batch ingestion endpoint | Batch array of timestamped measurement records |
-| `GET` | `/api/v1/plants/{id}/health` | Daily temperature-corrected PR & soiling | `start_date`, `end_date` |
-| `GET` | `/api/v1/plants/{id}/alerts` | Active and historical operational alerts | `severity`, `acknowledged` |
-| `GET` | `/api/v1/plants/{id}/model-health` | Guardrail hit rate, fallback rates, drift | `window_days`, `model_version` |
+| `GET` | `/api/v1/plants/{id}/forecast` | 24-hour day-ahead forecast | Required `date=YYYY-MM-DD` |
+| `GET` | `/api/v1/plants/{id}/measurements` | Historical telemetry time series | Required `date=YYYY-MM-DD` |
+| `POST` | `/api/v1/plants/{id}/measurements` | Validation-only telemetry batch endpoint | JSON array of timestamped measurement records |
+| `GET` | `/api/v1/plants/{id}/health` | Daily plant-health and soiling history | Optional `days` (`1–365`, default `30`) |
+| `GET` | `/api/v1/plants/{id}/alerts` | Operational alerts | Optional `limit` (`0–100`, default `20`) |
+| `GET` | `/api/v1/plants/{id}/model-health` | Model drift and intervention metrics | Optional `days` (`1–365`, default `7`) |
 
 ---
 
@@ -35,4 +35,5 @@
   - FastAPI application initialized with metadata (v1.1.0).
   - `GET /api/v1/health` fully implemented and responding.
   - Contract validation in `tests/test_contract.py` actively passes against `docs/openapi.json`.
-  - Remaining 7 endpoint routes are walking-skeleton stubs scheduled for Sprint 2 completion.
+  - All 8 documented endpoint operations are implemented through modular routers in mock mode.
+  - Frontend integration instructions and verified examples are available in [`docs/API_FRONTEND_HANDOFF.md`](../docs/API_FRONTEND_HANDOFF.md).
