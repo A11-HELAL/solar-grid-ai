@@ -4,46 +4,33 @@
 
 ## 1. Room Scope & Purpose
 
-`db` defines the authoritative relational schema, initialization scripts, seed fixtures, and migration definitions for Solar-Grid AI's PostgreSQL 16 database.
+`db` owns the PostgreSQL 16 schema and its single-plant development seed. The executable contract is `db/init/01_schema.sql`; `db/init/02_seed.sql` inserts or refreshes the configured `dka_01` plant.
 
 ### Locked Architectural Invariants
-- **Database Engine**: PostgreSQL 16+.
-- **UTC Timezone Standard**: All temporal coordinates and horizons MUST use `TIMESTAMPTZ` (stored and indexed in UTC).
-- **Quality Flag Enforcement**: The `measurements.quality_flag` column is restricted to the 5 canonical string values: `'ok'`, `'interpolated'`, `'missing'`, `'fault_suspect'`, `'night'`.
-- **Foreign Key Integrity**: All relational tables enforce foreign keys pointing to `plants(plant_id)` with composite primary keys indexing time series.
-- **Idempotency**: All DDL commands in `01_schema.sql` use `CREATE TABLE IF NOT EXISTS`.
+- **Database Engine**: PostgreSQL 16.
+- **UTC Timezone Standard**: Instants use `TIMESTAMPTZ`; callers supply timestamps explicitly. SQL defaults never use a system clock. Reader reference time is `MAX(ts_utc)`.
+- **Time-Series Idempotency**: Measurements, weather forecasts, predictions, and daily health use plant-first composite primary keys for `ON CONFLICT` upserts.
+- **Foreign-Key Integrity**: Every child table references `plants(plant_id)`.
+- **Quality Flags**: Exactly `ok`, `interpolated`, `missing`, `fault_suspect`, and `out_of_range`; `night` is invalid. Missing metrics are nullable, not zero-filled.
+- **Re-runnable DDL**: Tables and indexes use `IF NOT EXISTS`; scripts contain no destructive DDL.
 
----
+## 2. Relational Schema Architecture (`db/init/*.sql`)
 
-## 2. Relational Schema Architecture (`db/init/01_schema.sql`)
+| Table | Columns | Primary key | Foreign key and checks |
+| :--- | :--- | :--- | :--- |
+| `plants` | `plant_id VARCHAR(32)`, `name TEXT`, `lat DOUBLE PRECISION`, `lon DOUBLE PRECISION`, `elevation_m DOUBLE PRECISION`, `tz VARCHAR(64)`, `capacity_kwp DOUBLE PRECISION`, `inverter_ac_cap_kw DOUBLE PRECISION`, `tilt_deg DOUBLE PRECISION`, `azimuth_deg DOUBLE PRECISION` (all `NOT NULL`) | `(plant_id)` | `capacity_kwp > 0`; `inverter_ac_cap_kw > 0`; tilt `[0,90]`; azimuth `[0,360)` |
+| `measurements` | `plant_id VARCHAR(32)`, `ts_utc TIMESTAMPTZ`, nullable `ghi_wm2`, `poa_wm2`, `ambient_temp_c`, `wind_speed_ms`, `power_kw` (all `DOUBLE PRECISION`), `quality_flag VARCHAR(32)` | `(plant_id, ts_utc)` | FK to plants; five canonical quality flags |
+| `weather_forecast` | `plant_id VARCHAR(32)`, `ts_utc TIMESTAMPTZ`, `ghi_wm2`, `dni_wm2`, `dhi_wm2`, nullable `poa_wm2`, `ambient_temp_c`, `wind_speed_ms`, `cloud_cover_pct` (`DOUBLE PRECISION`) | `(plant_id, ts_utc)` | FK to plants; cloud cover `[0,100]` |
+| `predictions` | `plant_id VARCHAR(32)`, `ts_utc TIMESTAMPTZ`, `clear_sky_kw`, `raw_pred_kw`, `validated_pred_kw DOUBLE PRECISION`, nullable `validation_flags TEXT`, `model_version VARCHAR(32)` | `(plant_id, ts_utc)` | FK to plants; clear-sky and validated power `>= 0`; raw model output may be negative |
+| `plant_health_daily` | `plant_id VARCHAR(32)`, `date_utc DATE`, `pr_tc`, `soiling_loss_pct DOUBLE PRECISION`, `status VARCHAR(32)`, `is_recovery_event BOOLEAN NOT NULL DEFAULT FALSE` | `(plant_id, date_utc)` | FK to plants; loss `>= 0`; status is `healthy`, `cleaning_recommended`, or `fault_detected` |
+| `alerts` | `alert_id SERIAL`, `plant_id VARCHAR(32)`, `created_at_utc TIMESTAMPTZ`, `alert_type VARCHAR(32)`, `severity VARCHAR(32)`, `message TEXT`, `is_resolved BOOLEAN NOT NULL DEFAULT FALSE` | `(alert_id)` | FK to plants; type is `SOILING`, `FAULT`, `CLIPPING`, or `HIGH_RAMP`; severity is `INFO`, `WARNING`, or `CRITICAL` |
 
-### 1. `plants`
-- Primary Key: `plant_id` (e.g., `'dka_01'`)
-- Columns: `name`, `lat`, `lon`, `tz`, `capacity_kwp` (5.4), `inverter_max_kw` (5.0), `tilt` (20.0), `azimuth` (0.0).
+All columns not marked nullable are `NOT NULL`. Time columns are timezone-aware and explicitly supplied, except `date_utc`, which is a date. Secondary indexes cover measurement, forecast, prediction, and daily-health timestamps, alert plant/time, and unresolved alerts (`idx_alerts_unresolved`).
 
-### 2. `measurements`
-- Composite Primary Key: `(ts_utc, plant_id)`
-- Columns: `power_kw`, `poa_wm2`, `temp_air_c`, `temp_module_c`, `wind_speed_ms`, `quality_flag`.
+## 3. Initialization, Seed, and Tests
 
-### 3. `weather_forecast`
-- Composite Primary Key: `(forecast_horizon_utc, as_of_utc, plant_id)`
-- Columns: `poa_wm2`, `temp_air_c`, `wind_speed_10m`, `cloud_cover_pct`.
-
-### 4. `model_forecast`
-- Composite Primary Key: `(forecast_horizon_utc, as_of_utc, plant_id, model_version)`
-- Columns: `raw_model_kw`, `clear_sky_kw`, `final_kw`, `guardrail_activated` (BOOLEAN), `rule_hit` (TEXT), `fallback_used` (BOOLEAN).
-
-### 5. `plant_health_daily`
-- Composite Primary Key: `(date, plant_id)`
-- Columns: `pr_tc_daily`, `pr_smooth`, `soiling_loss_pct`, `status` (`'clean'`, `'soiled'`, `'critical_wash_needed'`, `'fault_suspect'`).
-
-### 6. `alerts`
-- Primary Key: `id SERIAL`
-- Columns: `ts_utc`, `plant_id`, `severity` (`'INFO'`, `'WARNING'`, `'CRITICAL'`), `rule_type`, `message`, `acknowledged` (BOOLEAN).
-
----
-
-## 3. Current Implementation Status
-
-- **`01_schema.sql`**: Fully authored and verified at `db/init/01_schema.sql`.
-- **Infrastructure**: Standalone PostgreSQL container definition and automated seed fixtures scheduled for Sprint 2.
+- `02_seed.sql` is deliberately ordered after `01_schema.sql` and idempotently seeds the one `dka_01` row from `plant_config.yaml`; it creates no fake measurements.
+- `docker-compose.yml` runs only the `db` service using PostgreSQL 16, UTC server time, a persistent volume, and the read-only init-script mount. `.env.example` documents `DATABASE_URL` and development-only defaults; never commit a real `.env` or production secret.
+- Docker runs init scripts only when the data directory is empty. After changing the schema, reset local development data with `docker compose down -v && docker compose up -d db`.
+- With a configured PostgreSQL test database, run `python -m pytest tests/test_db_schema_static.py tests/test_db_schema_postgres.py -q` with `DATABASE_URL` set. Without a database, integration tests skip locally. CI sets `REQUIRE_DB_TESTS=1`, so missing DB configuration fails instead of skipping.
+- **Implementation status**: Schema, seed, Compose service, static checks, and PostgreSQL integration tests are implemented.

@@ -31,7 +31,6 @@
 ---
 
 ## 3. Current Implementation Status (128 Passing Tests)
-
 The test suite currently runs **128 passing tests** under `pytest`:
 - **`test_physics.py` (64 passing tests)**:
   - Validates UTC enforcement, `Australia/Darwin` normalization (MR5), duplicate/unsorted timestamp behavior, and all-night series handling.
@@ -55,4 +54,8 @@ The test suite currently runs **128 passing tests** under `pytest`:
   - Validates operational staging folders (`data/raw`, `data/processed`, `models/ACTIVE`).
 - **`test_contract.py` (1 passing test)**:
   - Validates `docs/openapi.json` OpenAPI 3.0 validity and coverage of all 8 endpoints.
+- **`test_db_schema_static.py`**:
+  - Validates SQL initialization order and DDL invariants, Compose configuration, and the `DATABASE_URL` example.
+- **`test_db_schema_postgres.py`**:
+  - Validates schema inventory, constraints, seed parity, UTC behavior, indexes, and idempotent upserts against PostgreSQL.
 - **Sprint 2 Roadmap**: Remaining metamorphic gate runner (`test_metamorphic.py` covering MR1–MR3, MR6–MR8) and validator/soiling tests.

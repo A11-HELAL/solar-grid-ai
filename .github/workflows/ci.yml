@@ -12,6 +12,21 @@ jobs:
     name: Run Pytest Test Suite
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: solar
+          POSTGRES_PASSWORD: solar_dev
+          POSTGRES_DB: solar_grid
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U solar -d solar_grid"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,4 +44,7 @@ jobs:
           pip install -e packages/solar_core
 
       - name: Run pytest test suite
+        env:
+          DATABASE_URL: postgresql://solar:solar_dev@localhost:5432/solar_grid
+          REQUIRE_DB_TESTS: "1"
         run: pytest tests/ -v
