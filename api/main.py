@@ -1,34 +1,17 @@
 """FastAPI entry point exposing the deterministic analytical API."""
 
-from __future__ import annotations
+from typing import Any
 
-import os
-from datetime import date
+from fastapi import FastAPI
+from fastapi.openapi.utils import get_openapi
 
-from fastapi import FastAPI, HTTPException, Query
-
-from .mock_data import (
-    get_alerts,
-    get_forecast,
-    get_health as get_mock_health,
-    get_measurements,
-    get_model_health,
-    get_plant,
-    get_plant_health,
-    get_plants,
-    validate_measurement_batch,
-)
-from .schemas import (
-    AlertResponse,
-    ForecastResponse,
-    HealthResponse,
-    MeasurementBatchRequest,
-    MeasurementIngestResponse,
-    MeasurementRecord,
-    ModelHealthResponse,
-    PlantHealthRecord,
-    PlantResponse,
-)
+from .routes.alerts import router as alerts_router
+from .routes.forecast import router as forecast_router
+from .routes.health import router as health_router
+from .routes.measurements import router as measurements_router
+from .routes.model_health import router as model_health_router
+from .routes.plant_health import router as plant_health_router
+from .routes.plants import router as plants_router
 
 
 app = FastAPI(
@@ -38,96 +21,63 @@ app = FastAPI(
 )
 
 
-def _mock_enabled() -> bool:
-    """Read MOCK at request time so tests and deployments can switch modes."""
-    return os.getenv("MOCK", "1").strip() == "1"
+def _openapi_30_compatible(value: Any) -> Any:
+    """Convert Pydantic's nullable JSON Schema form to OpenAPI 3.0 form."""
+    if isinstance(value, list):
+        return [_openapi_30_compatible(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+
+    converted = {key: _openapi_30_compatible(item) for key, item in value.items()}
+    for exclusive_key, bound_key in (
+        ("exclusiveMinimum", "minimum"),
+        ("exclusiveMaximum", "maximum"),
+    ):
+        bound = converted.get(exclusive_key)
+        if isinstance(bound, (int, float)) and not isinstance(bound, bool):
+            converted[bound_key] = bound
+            converted[exclusive_key] = True
+
+    alternatives = converted.get("anyOf")
+    if isinstance(alternatives, list) and len(alternatives) == 2:
+        non_null = [item for item in alternatives if item != {"type": "null"}]
+        has_null = len(non_null) == 1 and len(alternatives) == 2
+        if has_null:
+            converted.pop("anyOf")
+            converted.update(non_null[0])
+            converted["nullable"] = True
+    return converted
 
 
-def _require_mock_mode() -> None:
-    """Fail cleanly until the database-backed provider is implemented."""
-    if not _mock_enabled():
-        raise HTTPException(status_code=503, detail="non-mock API providers are not configured")
+def _custom_openapi() -> dict[str, Any]:
+    """Build the repository's OpenAPI 3.0.3-compatible contract."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+        servers=[
+            {
+                "url": "/",
+                "description": "Current API origin",
+            }
+        ],
+    )
+    schema = _openapi_30_compatible(schema)
+    schema["openapi"] = "3.0.3"
+    app.openapi_schema = schema
+    return schema
 
 
-def _require_known_plant(plant_id: str) -> None:
-    """Translate provider lookup failures into the HTTP contract."""
-    try:
-        get_plant(plant_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+app.openapi = _custom_openapi
 
 
-@app.get("/api/v1/health", response_model=HealthResponse)
-def get_health() -> HealthResponse:
-    """Service health and database connectivity probe."""
-    return get_mock_health()
-
-
-@app.get("/api/v1/plants", response_model=list[PlantResponse])
-def list_plants() -> list[PlantResponse]:
-    """List configured plants in mock mode."""
-    _require_mock_mode()
-    return get_plants()
-
-
-@app.get("/api/v1/plants/{id}/forecast", response_model=ForecastResponse)
-def read_forecast(id: str, date: date) -> ForecastResponse:
-    """Return a 24-hour forecast for the requested local date."""
-    _require_mock_mode()
-    _require_known_plant(id)
-    return get_forecast(id, date)
-
-
-@app.get("/api/v1/plants/{id}/measurements", response_model=list[MeasurementRecord])
-def read_measurements(id: str, date: date) -> list[MeasurementRecord]:
-    """Return deterministic hourly measurements for the requested local date."""
-    _require_mock_mode()
-    _require_known_plant(id)
-    return get_measurements(id, date)
-
-
-@app.post(
-    "/api/v1/plants/{id}/measurements",
-    response_model=MeasurementIngestResponse,
-    status_code=202,
-)
-def ingest_measurements(
-    id: str, records: MeasurementBatchRequest
-) -> MeasurementIngestResponse:
-    """Validate a telemetry batch without persisting it in mock mode."""
-    _require_mock_mode()
-    _require_known_plant(id)
-    try:
-        return validate_measurement_batch(records)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-
-@app.get("/api/v1/plants/{id}/health", response_model=list[PlantHealthRecord])
-def read_plant_health(
-    id: str, days: int = Query(default=30, ge=1, le=365)
-) -> list[PlantHealthRecord]:
-    """Return deterministic daily plant-health records."""
-    _require_mock_mode()
-    _require_known_plant(id)
-    return get_plant_health(id, days=days)
-
-
-@app.get("/api/v1/plants/{id}/alerts", response_model=list[AlertResponse])
-def read_alerts(
-    id: str, limit: int = Query(default=20, ge=0, le=100)
-) -> list[AlertResponse]:
-    """Return deterministic operational alerts."""
-    _require_mock_mode()
-    _require_known_plant(id)
-    return get_alerts(id, limit=limit)
-
-
-@app.get("/api/v1/plants/{id}/model-health", response_model=ModelHealthResponse)
-def read_model_health(
-    id: str, days: int = Query(default=7, ge=1, le=365)
-) -> ModelHealthResponse:
-    """Return deterministic model-health metrics."""
-    _require_mock_mode()
-    _require_known_plant(id)
-    return get_model_health(id, days=days)
+app.include_router(health_router)
+app.include_router(plants_router)
+app.include_router(forecast_router)
+app.include_router(measurements_router)
+app.include_router(plant_health_router)
+app.include_router(alerts_router)
+app.include_router(model_health_router)
