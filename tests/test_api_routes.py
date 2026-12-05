@@ -280,6 +280,39 @@ def test_measurement_batch_validation_is_preserved(
     assert response.status_code == expected_status
 
 
+@pytest.mark.parametrize(
+    "quality_flag, power_kw, poa_wm2, should_accept",
+    (
+        ("missing", None, None, True),
+        ("missing", None, 120.0, False),
+        ("missing", 100.0, None, False),
+        ("missing", 100.0, 120.0, False),
+        ("ok", 100.0, 120.0, True),
+        ("ok", None, 120.0, False),
+        ("ok", 100.0, None, False),
+        ("ok", None, None, False),
+    ),
+)
+def test_measurement_quality_readings_validate_independently(
+    quality_flag: str,
+    power_kw: float | None,
+    poa_wm2: float | None,
+    should_accept: bool,
+) -> None:
+    """Validate missing and valid readings against both fields independently."""
+    values = {
+        "ts_utc": "2024-01-01T00:00:00Z",
+        "power_kw": power_kw,
+        "poa_wm2": poa_wm2,
+        "quality_flag": quality_flag,
+    }
+    if should_accept:
+        assert isinstance(MeasurementRecord.model_validate(values), MeasurementRecord)
+    else:
+        with pytest.raises(ValueError):
+            MeasurementRecord.model_validate(values)
+
+
 def _batch_records(count: int) -> list[dict[str, object]]:
     """Build a valid batch with unique UTC timestamps for HTTP tests."""
     start = datetime(2024, 1, 1, tzinfo=timezone.utc)

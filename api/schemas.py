@@ -108,10 +108,11 @@ class MeasurementRecord(APIModel):
     @model_validator(mode="after")
     def validate_quality_readings(self) -> "MeasurementRecord":
         """Keep missing and valid telemetry quality states internally consistent."""
-        readings_missing = self.power_kw is None or self.poa_wm2 is None
-        if self.quality_flag == "missing" and not readings_missing:
+        both_missing = self.power_kw is None and self.poa_wm2 is None
+        any_missing = self.power_kw is None or self.poa_wm2 is None
+        if self.quality_flag == "missing" and not both_missing:
             raise ValueError("missing measurements must have null power_kw and poa_wm2")
-        if self.quality_flag == "ok" and readings_missing:
+        if self.quality_flag == "ok" and any_missing:
             raise ValueError("ok measurements must include power_kw and poa_wm2")
         return self
 
