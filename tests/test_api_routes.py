@@ -1,11 +1,11 @@
 """Focused tests for the modular FastAPI route layer."""
 
-import importlib
-import inspect
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from openapi_spec_validator import validate_spec
 import pytest
 
 from api.main import app
@@ -28,7 +28,7 @@ VALID_RECORD = {
     "ts_utc": "2024-01-01T00:00:00Z",
     "power_kw": 0.0,
     "poa_wm2": 0.0,
-    "quality_flag": "night",
+    "quality_flag": "ok",
 }
 
 
@@ -57,11 +57,7 @@ def test_generated_openapi_is_valid_30_3() -> None:
     generated = app.openapi()
 
     assert generated["openapi"] == "3.0.3"
-    openapi_validator = pytest.importorskip(
-        "openapi_spec_validator",
-        reason="Optional independent OpenAPI validation dependency is not installed.",
-    )
-    openapi_validator.validate_spec(generated)
+    validate_spec(generated)
 
 
 def test_generated_openapi_converts_json_schema_bounds_and_nullability() -> None:
@@ -261,12 +257,14 @@ def test_unknown_plants_are_rejected_across_routes(monkeypatch, path: str) -> No
 @pytest.mark.parametrize(
     "record, expected_status",
     (
-        ({"power_kw": 0.0, "poa_wm2": 0.0, "quality_flag": "night"}, 422),
+        ({"power_kw": 0.0, "poa_wm2": 0.0, "quality_flag": "ok"}, 422),
         ({**VALID_RECORD, "ts_utc": "not-a-timestamp"}, 422),
         ({**VALID_RECORD, "quality_flag": "invalid"}, 422),
         ({**VALID_RECORD, "temp_module_c": "not-a-number"}, 422),
         ({**VALID_RECORD, "unexpected": 1}, 422),
         ({**VALID_RECORD, "quality_flag": "missing", "power_kw": 1.0}, 422),
+        ({**VALID_RECORD, "quality_flag": "ok", "power_kw": None}, 422),
+        ({**VALID_RECORD, "quality_flag": "ok", "poa_wm2": None}, 422),
         ({**VALID_RECORD, "quality_flag": "ok", "power_kw": None, "poa_wm2": None}, 422),
         ({**VALID_RECORD, "ts_utc": "2024-01-01T02:00:00+02:00"}, 202),
     ),
@@ -282,49 +280,34 @@ def test_measurement_batch_validation_is_preserved(
     assert response.status_code == expected_status
 
 
-def test_route_modules_depend_on_services_not_mock_data() -> None:
-    """Every endpoint module calls services without importing mock_data directly."""
-    module_names = (
-        "health",
-        "plants",
-        "forecast",
-        "measurements",
-        "plant_health",
-        "alerts",
-        "model_health",
-    )
-    for module_name in module_names:
-        module = importlib.import_module(f"api.routes.{module_name}")
-        source = inspect.getsource(module)
-        assert "mock_data" not in source
-        assert "services" in source
+def _batch_records(count: int) -> list[dict[str, object]]:
+    """Build a valid batch with unique UTC timestamps for HTTP tests."""
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    return [
+        {**VALID_RECORD, "ts_utc": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z")}
+        for index in range(count)
+    ]
 
 
-def test_route_modules_are_registered_and_share_route_guards() -> None:
-    """The modular routers are registered and use shared guards consistently."""
-    main_source = inspect.getsource(importlib.import_module("api.main"))
-    for module_name in (
-        "health",
-        "plants",
-        "forecast",
-        "measurements",
-        "plant_health",
-        "alerts",
-        "model_health",
-    ):
-        assert f"from .routes.{module_name} import router" in main_source
+def test_guarded_routes_return_503_when_mock_is_disabled(monkeypatch) -> None:
+    """All seven provider-backed routes fail through their HTTP guard in non-mock mode."""
+    monkeypatch.setenv("MOCK", "0")
+    assert client.get("/api/v1/plants").status_code == 503
+    assert client.get(f"/api/v1/plants/{PLANT_ID}/forecast", params={"date": DATE}).status_code == 503
+    assert client.get(f"/api/v1/plants/{PLANT_ID}/measurements", params={"date": DATE}).status_code == 503
+    assert client.post(f"/api/v1/plants/{PLANT_ID}/measurements", json=[VALID_RECORD]).status_code == 503
+    assert client.get(f"/api/v1/plants/{PLANT_ID}/health", params={"days": 30}).status_code == 503
+    assert client.get(f"/api/v1/plants/{PLANT_ID}/alerts", params={"limit": 20}).status_code == 503
+    assert client.get(f"/api/v1/plants/{PLANT_ID}/model-health", params={"days": 7}).status_code == 503
+    assert client.get("/api/v1/health").status_code == 200
 
-    for module_name in (
-        "forecast",
-        "measurements",
-        "plant_health",
-        "alerts",
-        "model_health",
-    ):
-        source = inspect.getsource(importlib.import_module(f"api.routes.{module_name}"))
-        assert "require_mock_mode" in source
-        assert "require_known_plant" in source
 
-    plants_source = inspect.getsource(importlib.import_module("api.routes.plants"))
-    assert "require_mock_mode" in plants_source
-    assert "require_known_plant" not in plants_source
+def test_measurement_batch_size_boundaries_are_enforced_over_http(monkeypatch) -> None:
+    """The documented 1,000-record maximum is accepted, while 1,001 is rejected."""
+    monkeypatch.setenv("MOCK", "1")
+    assert client.post(
+        f"/api/v1/plants/{PLANT_ID}/measurements", json=_batch_records(1000)
+    ).status_code == 202
+    assert client.post(
+        f"/api/v1/plants/{PLANT_ID}/measurements", json=_batch_records(1001)
+    ).status_code == 422

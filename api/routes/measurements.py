@@ -35,13 +35,13 @@ def read_measurements(id: str, date: date) -> list[MeasurementRecord]:
     response_model=MeasurementIngestResponse,
     status_code=202,
     summary="Ingest Telemetry Batch",
-    description="Validate telemetry batch without persisting records",
-    responses={202: {"description": "Batch accepted for validation"}},
+    description="Validate and accept a telemetry batch",
+    responses={202: {"description": "Batch accepted"}},
 )
 def ingest_measurements(
     id: str, records: MeasurementBatchRequest
 ) -> MeasurementIngestResponse:
-    """Validate a batch without persisting it."""
+    """Validate and accept a telemetry batch."""
     require_mock_mode()
     require_known_plant(id)
     try:

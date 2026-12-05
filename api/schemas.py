@@ -23,7 +23,7 @@ def require_utc_timestamp(value: datetime) -> datetime:
 NonEmptyString = Annotated[str, Field(min_length=1), AfterValidator(reject_blank)]
 NonNegativeFloat = Annotated[float, Field(ge=0)]
 UTCTimestamp = Annotated[datetime, AfterValidator(require_utc_timestamp)]
-QualityFlag = Literal["ok", "interpolated", "missing", "fault_suspect", "out_of_range", "night"]
+QualityFlag = Literal["ok", "interpolated", "missing", "fault_suspect", "out_of_range"]
 
 
 def normalize_plant_health_status(value: object) -> object:
@@ -32,7 +32,6 @@ def normalize_plant_health_status(value: object) -> object:
         "clean": "OK",
         "soiled": "WATCH",
         "critical_wash_needed": "CLEAN",
-        "fault_suspect": "WATCH",
     }.get(value, value)
 
 
@@ -109,7 +108,7 @@ class MeasurementRecord(APIModel):
     @model_validator(mode="after")
     def validate_quality_readings(self) -> "MeasurementRecord":
         """Keep missing and valid telemetry quality states internally consistent."""
-        readings_missing = self.power_kw is None and self.poa_wm2 is None
+        readings_missing = self.power_kw is None or self.poa_wm2 is None
         if self.quality_flag == "missing" and not readings_missing:
             raise ValueError("missing measurements must have null power_kw and poa_wm2")
         if self.quality_flag == "ok" and readings_missing:
@@ -155,7 +154,7 @@ class ModelHealthResponse(APIModel):
 # Descriptive aliases for callers that use the domain terminology from the API.
 Plant = PlantResponse
 Measurement = MeasurementRecord
-MeasurementBatchRequest = Annotated[list[MeasurementRecord], Field(min_length=1)]
+MeasurementBatchRequest = Annotated[list[MeasurementRecord], Field(min_length=1, max_length=1000)]
 MeasurementRequest = MeasurementBatchRequest
 MeasurementResponse = MeasurementRecord
 TelemetryRecord = MeasurementRecord

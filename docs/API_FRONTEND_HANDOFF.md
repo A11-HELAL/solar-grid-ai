@@ -12,7 +12,8 @@ MOCK=1
 Mock mode does not require PostgreSQL, workers, or trained ML artifacts. Forecast,
 measurements, plant health, alerts, and model-health values are deterministic
 development fixtures. The measurements `POST` endpoint validates a batch and
-returns an acknowledgement; it does not persist records.
+returns an acknowledgement in mock mode. Persistence is outside the current mock
+implementation.
 
 The frozen contract is [docs/openapi.json](openapi.json). The generated schema is
 available at `/openapi.json` while the application is running.
@@ -22,7 +23,7 @@ available at `/openapi.json` while the application is running.
 Run these commands in PowerShell from the repository root:
 
 ```powershell
-Set-Location D:\Solar_Grid_Project\solar-grid-ai
+# Run these commands from the repository root.
 & .\.venv\Scripts\Activate.ps1
 $env:MOCK = "1"
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
@@ -41,8 +42,9 @@ Local URLs:
 | Generated OpenAPI JSON | `http://127.0.0.1:8000/openapi.json` |
 | Health | `http://127.0.0.1:8000/api/v1/health` |
 
-The frozen contract advertises the equivalent local server as
-`http://localhost:8000`.
+The generated schema and frozen contract use the relative server URL `/`, so
+hosted tools use the current API origin. For this local startup, the concrete
+base URL is `http://127.0.0.1:8000`.
 
 ## 3. Endpoint reference
 
@@ -54,7 +56,7 @@ The configured mock plant is `dka_01`.
 | `GET /api/v1/plants` | List configured plants | None | 200 | 503 when `MOCK` is not `1` |
 | `GET /api/v1/plants/{id}/forecast` | 24-hour forecast | Path `id`; required query `date=YYYY-MM-DD` | 200 | 404 unknown plant; 422 missing/invalid date; 503 when mock mode is disabled |
 | `GET /api/v1/plants/{id}/measurements` | Daily measurements | Path `id`; required query `date=YYYY-MM-DD` | 200 | 404 unknown plant; 422 missing/invalid date; 503 when mock mode is disabled |
-| `POST /api/v1/plants/{id}/measurements` | Validate a measurement batch | Path `id`; JSON array with at least one record | 202 | 404 unknown plant; 422 invalid/empty/duplicate UTC timestamps; 503 when mock mode is disabled |
+| `POST /api/v1/plants/{id}/measurements` | Validate and accept a measurement batch | Path `id`; JSON array with 1–1000 records | 202 | 404 unknown plant; 422 invalid/empty/duplicate/oversized batches; 503 when mock mode is disabled |
 | `GET /api/v1/plants/{id}/health` | Daily plant-health history | Path `id`; optional `days`, default `30`, range `1–365` | 200 | 404 unknown plant; 422 invalid `days`; 503 when mock mode is disabled |
 | `GET /api/v1/plants/{id}/alerts` | Operational alerts | Path `id`; optional `limit`, default `20`, range `0–100` | 200 | 404 unknown plant; 422 invalid `limit`; 503 when mock mode is disabled |
 | `GET /api/v1/plants/{id}/model-health` | Model drift metrics | Path `id`; optional `days`, default `7`, range `1–365` | 200 | 404 unknown plant; 422 invalid `days`; 503 when mock mode is disabled |
@@ -158,7 +160,8 @@ Response excerpt:
 ```
 
 Do not replace missing `null` values with zero. Supported quality flags are:
-`ok`, `interpolated`, `missing`, `fault_suspect`, `out_of_range`, and `night`.
+`ok`, `interpolated`, `missing`, `fault_suspect`, and `out_of_range`. Nighttime
+zero-power records use the normal `ok` quality flag.
 
 ### Measurement ingestion
 
@@ -173,7 +176,7 @@ Content-Type: application/json
     "ts_utc": "2024-01-01T00:00:00Z",
     "power_kw": 0.0,
     "poa_wm2": 0.0,
-    "quality_flag": "night"
+    "quality_flag": "ok"
   }
 ]
 ```
@@ -187,8 +190,8 @@ Response (`202 Accepted`):
 }
 ```
 
-This is validation-only in mock mode. There is no persistence or cross-request
-deduplication guarantee.
+In mock mode this returns a validation/acceptance acknowledgement. The current
+implementation does not provide persistence or cross-request deduplication.
 
 ### Plant health
 
@@ -342,6 +345,7 @@ not defined in the current repository and must be agreed during deployment.
 - [ ] Use relative API paths such as `/api/v1/health`.
 - [ ] Load the plant ID from `/api/v1/plants`; use `dka_01` for the current mock.
 - [ ] Send required `date` query parameters for forecast and measurements.
+- [ ] Keep measurement batches between 1 and 1,000 records; treat oversized batches as `422`.
 - [ ] Preserve measurement `null` values and display quality flags.
 - [ ] Validate and handle `404`, `422`, and `503` responses.
 - [ ] Show loading, empty, and error states around every request.

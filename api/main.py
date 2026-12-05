@@ -60,8 +60,8 @@ def _custom_openapi() -> dict[str, Any]:
         routes=app.routes,
         servers=[
             {
-                "url": "http://localhost:8000",
-                "description": "Local development server",
+                "url": "/",
+                "description": "Current API origin",
             }
         ],
     )

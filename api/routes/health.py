@@ -13,7 +13,7 @@ router = APIRouter()
     "/api/v1/health",
     response_model=HealthResponse,
     summary="Health Probe",
-    description="Service health and database connectivity probe",
+    description="Service liveness probe; database connectivity is not verified",
     responses={200: {"description": "Service is healthy"}},
 )
 def get_health() -> HealthResponse:

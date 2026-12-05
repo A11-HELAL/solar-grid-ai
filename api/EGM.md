@@ -18,11 +18,11 @@
 
 | Method | Endpoint | Purpose | Key Parameters / Body |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/health` | Service health response | Returns `{ "status": "ok", "version": "1.1.0" }`; mock mode does not perform a live DB probe |
+| `GET` | `/api/v1/health` | Service liveness response | Returns `{ "status": "ok", "version": "1.1.0" }`; database connectivity is not verified |
 | `GET` | `/api/v1/plants` | Plant metadata & nameplate configuration | Returns list of configured plants (`dka_01`) |
 | `GET` | `/api/v1/plants/{id}/forecast` | 24-hour day-ahead forecast | Required `date=YYYY-MM-DD` |
 | `GET` | `/api/v1/plants/{id}/measurements` | Historical telemetry time series | Required `date=YYYY-MM-DD` |
-| `POST` | `/api/v1/plants/{id}/measurements` | Validation-only telemetry batch endpoint | JSON array of timestamped measurement records |
+| `POST` | `/api/v1/plants/{id}/measurements` | Validate and accept telemetry batches | JSON array of 1–1,000 timestamped measurement records |
 | `GET` | `/api/v1/plants/{id}/health` | Daily plant-health and soiling history | Optional `days` (`1–365`, default `30`) |
 | `GET` | `/api/v1/plants/{id}/alerts` | Operational alerts | Optional `limit` (`0–100`, default `20`) |
 | `GET` | `/api/v1/plants/{id}/model-health` | Model drift and intervention metrics | Optional `days` (`1–365`, default `7`) |
@@ -37,3 +37,7 @@
   - Contract validation in `tests/test_contract.py` actively passes against `docs/openapi.json`.
   - All 8 documented endpoint operations are implemented through modular routers in mock mode.
   - Frontend integration instructions and verified examples are available in [`docs/API_FRONTEND_HANDOFF.md`](../docs/API_FRONTEND_HANDOFF.md).
+- **API module roster**:
+  - `routes/` contains the seven mock-guarded routers plus the unguarded liveness route.
+  - `services.py` is the route-facing service layer; `mock_data.py` owns deterministic providers.
+  - `schemas.py` defines the Pydantic request and response contract.
