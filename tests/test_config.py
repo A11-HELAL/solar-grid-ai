@@ -1,5 +1,6 @@
 """Unit tests for PlantConfig dataclass and load_plant_config function (Room 2)."""
 
+import ast
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 import pytest
@@ -190,3 +191,87 @@ def test_load_root_plant_config(plant_config_path: Path) -> None:
     assert config.ref_temp_c == 25.0
     assert config.calibration_factor == 0.92
     assert config.night_threshold_kw == 0.1
+
+
+@pytest.mark.parametrize(
+    "removed_line",
+    [
+        '  id: "dka_01"',
+        "    lat: -23.7618",
+        "    lon: 133.8748",
+        "    elevation_m: 545.0",
+        '    tz: "Australia/Darwin"',
+        "  capacity_kwp: 5.4",
+        "  inverter_ac_cap_kw: 5.0",
+        "  tilt_deg: 20.0",
+        "  azimuth_deg: 0.0",
+        "  gamma_per_c: -0.004",
+        "  ref_temp_c: 25.0",
+        "  calibration_factor: 0.92",
+        "  night_threshold_kw: 0.1",
+    ],
+)
+def test_missing_mandatory_field_raises_value_error(tmp_path: Path, removed_line: str) -> None:
+    """Verify omitting any mandatory PlantConfig YAML key raises ValueError."""
+    content = "\n".join(line for line in VALID_YAML_CONTENT.splitlines() if line != removed_line)
+    cfg_file = tmp_path / "missing_key.yaml"
+    cfg_file.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match="Missing required key"):
+        load_plant_config(cfg_file)
+
+
+@pytest.mark.parametrize(
+    ("target", "replacement"),
+    [
+        ("lat: -23.7618", "lat: .nan"),
+        ("lon: 133.8748", "lon: .inf"),
+        ("elevation_m: 545.0", "elevation_m: -.inf"),
+        ("capacity_kwp: 5.4", "capacity_kwp: true"),
+        ("tilt_deg: 20.0", 'tilt_deg: "20.0"'),
+        ("ref_temp_c: 25.0", "ref_temp_c: null"),
+        ('id: "dka_01"', 'id: "   "'),
+        ('id: "dka_01"', "id: 123"),
+        ('tz: "Australia/Darwin"', 'tz: "   "'),
+        ('tz: "Australia/Darwin"', "tz: 123"),
+        ('tz: "Australia/Darwin"', 'tz: "Mars/Olympus_Mons"'),
+    ],
+    ids=[
+        "nan_float",
+        "pos_inf_float",
+        "neg_inf_float",
+        "bool_numeric",
+        "string_numeric",
+        "null_numeric",
+        "blank_plant_id",
+        "non_str_plant_id",
+        "blank_tz",
+        "non_str_tz",
+        "invalid_iana_tz",
+    ],
+)
+def test_invalid_types_non_finite_and_timezone_rejected(
+    tmp_path: Path, target: str, replacement: str
+) -> None:
+    """Verify non-finite floats, booleans, non-numeric values, blank IDs, and bad timezones fail."""
+    cfg_file = tmp_path / "invalid_guard.yaml"
+    cfg_file.write_text(VALID_YAML_CONTENT.replace(target, replacement), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_plant_config(cfg_file)
+
+
+def test_config_module_static_purity_ast(repo_root: Path) -> None:
+    """Audit packages/solar_core/config.py AST for allowed stdlib/yaml imports and zero clocks."""
+    config_path = repo_root / "packages" / "solar_core" / "config.py"
+    tree = ast.parse(config_path.read_text(encoding="utf-8"), filename=str(config_path))
+    allowed_modules = {"dataclasses", "math", "pathlib", "typing", "zoneinfo", "yaml"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                assert alias.name.split(".")[0] in allowed_modules
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            assert node.module.split(".")[0] in allowed_modules
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                assert node.func.id not in {"now", "utcnow"}
+            elif isinstance(node.func, ast.Attribute):
+                assert node.func.attr not in {"now", "utcnow"}

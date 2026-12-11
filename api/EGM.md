@@ -33,7 +33,6 @@
 
 - **`main.py`**:
   - FastAPI application initialized with metadata (v1.1.0).
-  - `GET /api/v1/health` fully implemented and responding.
   - Contract validation in `tests/test_contract.py` actively passes against `docs/openapi.json`.
   - All 8 documented endpoint operations are implemented through modular routers in mock mode.
   - Frontend integration instructions and verified examples are available in [`docs/API_FRONTEND_HANDOFF.md`](../docs/API_FRONTEND_HANDOFF.md).

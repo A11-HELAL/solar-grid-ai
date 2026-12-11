@@ -1,4 +1,4 @@
-﻿# Large Datasets & Raw Files Protection
+# Large Datasets & Raw Files Protection
 data/raw/*
 !data/raw/.gitkeep
 *.csv

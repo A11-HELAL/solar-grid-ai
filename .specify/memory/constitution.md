@@ -22,7 +22,7 @@
 All codebase artifacts and implementation routines MUST strictly reside within the 8 canonical architectural rooms. The use of a generic `src/` directory is STRICTLY FORBIDDEN. The 8 rooms and their strict operational responsibilities are:
 1. `data_pipeline/` (Room 1): Ingestion, cleaning, fractional timezone shifting, hourly aggregation, quality flag tagging, synthetic anomaly injection, and sample generation.
 2. `packages/solar_core/` (Room 2): Pure physics and solar domain engine (solar position, clear-sky irradiance, thermal cell temperature, physical validators, soiling derating, and synthetic PV simulation).
-3. `ml_training/` (Room 3): Feature engineering pipelines, model zoo (M0 Baseline through M4 Clear-Sky Ratio XGBoost), training harnesses, and hyperparameter tuning.
+3. `ml_training/` (Room 3): Feature engineering pipelines, model zoo (M0 Persistence, M1–M2 Baseline ML, M3 Physics-Guided Ratio XGBoost, M4 Experimental LSTM), training harnesses, and hyperparameter tuning.
 4. `db/` (Room 4): Relational database schemas (`01_schema.sql`), seed fixtures, migrations, and idempotent database initialization scripts.
 5. `worker/` (Room 5): Background task execution and scheduled operational jobs (`replay_job`, `soiling_job`, `forecast_job`).
 6. `api/` (Room 6): FastAPI analytical backend service exposing 8 read-only analytical JSON endpoints.
@@ -164,7 +164,7 @@ All contributions across the 8 rooms MUST enforce clean code standards, resource
 1. **Room 1 (`data_pipeline/`)**: Reads raw CSV data and Open-Meteo weather JSON. Emits clean parquet/CSV datasets with columns: `[ts_utc, poa_wm2, ghi_wm2, dni_wm2, dhi_wm2, temp_air_c, temp_module_c, wind_speed_ms, power_kw, quality_flag]`.
 2. **Room 2 (`packages/solar_core/`)**: Pure library consumable by Rooms 1, 3, 5, and 8. Exposes modules: `config`, `physics`, `features`, `validator`, `soiling`, and `sim`.
 3. **Room 3 (`ml_training/`)**: Consumes cleaned datasets from Room 1 and physics features from Room 2. Emits evaluated models strictly to `models/ACTIVE/model.json` and `models/ACTIVE/metadata.json`.
-4. **Room 4 (`db/`)**: Houses relational tables (`plants`, `measurements`, `weather_forecast`, `model_forecast`, `plant_health_daily`, `alerts`). All ingestion queries MUST use deterministic `MAX(ts_utc)` reference clock rather than `NOW()`.
+4. **Room 4 (`db/`)**: Houses relational tables (`plants`, `measurements`, `weather_forecast`, `predictions`, `plant_health_daily`, `alerts`). All ingestion queries MUST use deterministic `MAX(ts_utc)` reference clock rather than `NOW()`.
 5. **Room 5 (`worker/`)**: Executes batch jobs (`replay_job`, `soiling_job`, `forecast_job`) using idempotent `ON CONFLICT DO UPDATE` queries.
 6. **Room 6 (`api/`)**: FastAPI application providing read-only query endpoints. Emits structured JSON adhering strictly to `docs/openapi.json`.
 7. **Room 7 (`ui/`)**: Single-page application consuming Room 6 API. Displays Plant Overview, Forecast vs. Actual, and Anomaly Inspection dashboards.

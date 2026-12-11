@@ -25,7 +25,7 @@
 | `plant_health_daily` | `plant_id VARCHAR(32)`, `date_utc DATE`, nullable `pr_tc`, `pr_smooth`, `ref_pr DOUBLE PRECISION`, `soiling_loss_pct DOUBLE PRECISION`, `status VARCHAR(32)`, `is_recovery_event BOOLEAN NOT NULL DEFAULT FALSE`, nullable `event TEXT` | `(plant_id, date_utc)` | FK to plants; loss `[0,100]`; status is `OK`, `WATCH`, or `CLEAN` |
 | `alerts` | `id SERIAL`, `plant_id VARCHAR(32)`, `ts_utc TIMESTAMPTZ`, `rule_type TEXT`, `severity VARCHAR(32)`, `message TEXT`, `acknowledged BOOLEAN NOT NULL DEFAULT FALSE` | `(id)` | FK to plants; flexible rule type; severity is `INFO`, `WARNING`, or `CRITICAL` |
 
-All columns not marked nullable are `NOT NULL`. Time columns are timezone-aware and explicitly supplied, except `date_utc`, which is a date. Secondary indexes cover measurement, forecast, prediction, and daily-health timestamps, alert plant/time, and unacknowledged alerts (`idx_alerts_unacknowledged`). The plant seed stores `gamma=-0.004`, `calibration_factor=0.92`, `ref_temp_c=25.0`, and `night_threshold_kw=0.1` from `PlantConfig`.
+All columns not marked nullable are `NOT NULL`. Time columns are timezone-aware and explicitly supplied, except `date_utc`, which is a date. Secondary indexes cover measurement, forecast, prediction, and daily-health timestamps, alert plant/time, and unacknowledged alerts (`idx_alerts_unacknowledged`). The plant seed stores `gamma=-0.004` (mapping to `PlantConfig.gamma_per_c`), `calibration_factor=0.92`, `ref_temp_c=25.0`, and `night_threshold_kw=0.1` from `PlantConfig`. Note: `predictions.raw_pred_kw` is `NOT NULL` in SQL (Sprint 2 `worker/jobs.py` fallback policy for `H1_NAN_OR_INF` / missing weather to be confirmed with the backend track before DB wiring).
 
 ## 3. Initialization, Seed, and Tests
 

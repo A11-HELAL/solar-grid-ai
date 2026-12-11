@@ -1,6 +1,5 @@
 """Pure soiling derating estimation and performance ratio tracking."""
 
-from typing import Tuple
 import pandas as pd
 
 

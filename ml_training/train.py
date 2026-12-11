@@ -1,4 +1,4 @@
-"""Model training routines for baseline (M0) through Clear-Sky Ratio XGBoost (M4)."""
+"""Model training routines for baseline (M0) through Physics-Guided Ratio XGBoost (M3) and experimental LSTM (M4)."""
 
 from typing import Any, Dict
 import pandas as pd
