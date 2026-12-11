@@ -1,6 +1,5 @@
 """Timezone shifting (-9.5h to UTC), resampling, and quality flagging stub."""
 
-from typing import Tuple
 import pandas as pd
 
 

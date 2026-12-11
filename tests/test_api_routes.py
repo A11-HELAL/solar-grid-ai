@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from openapi_spec_validator import validate_spec
+from openapi_spec_validator import validate
 import pytest
 
 from api.main import app
@@ -57,7 +57,7 @@ def test_generated_openapi_is_valid_30_3() -> None:
     generated = app.openapi()
 
     assert generated["openapi"] == "3.0.3"
-    validate_spec(generated)
+    validate(generated)
 
 
 def test_generated_openapi_converts_json_schema_bounds_and_nullability() -> None:

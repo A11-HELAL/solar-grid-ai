@@ -17,7 +17,7 @@
 
 ## 2. Module Roster & Architectural Contracts
 
-### `config.py` (Current Status: IMPLEMENTED - 15 Passing Tests)
+### `config.py` (Current Status: IMPLEMENTED - 40 Passing Tests)
 - **`PlantConfig`**: Frozen immutable dataclass (`frozen=True`, `slots=True`) locking DKASC Site 14 (`dka_01`) constants:
   - `plant_id`: `"dka_01"`
   - `lat`: `-23.7618`, `lon`: `133.8748`, `elevation_m`: `545.0`, `tz`: `"Australia/Darwin"`
@@ -25,7 +25,7 @@
   - `tilt_deg`: `20.0°`, `azimuth_deg`: `0.0°` (True North)
   - `gamma_per_c`: `-0.004 / °C`, `ref_temp_c`: `25.0 °C`
   - `calibration_factor`: `0.92`, `night_threshold_kw`: `0.1 kW`
-- **`load_plant_config(path)`**: Pure parser validating physical bounds:
+- **`load_plant_config(path)`**: Pure AST-isolated parser requiring all 13 mandatory keys explicitly, rejecting `bool`/non-numeric/`NaN`/`Inf` values, rejecting blank `plant_id`/`tz`, validating `tz` via `zoneinfo.ZoneInfo`, and enforcing physical bounds:
   - `capacity_kwp > inverter_ac_cap_kw > 0.0`
   - `0.0 <= tilt_deg <= 90.0`, `0.0 <= azimuth_deg < 360.0`
   - `gamma_per_c < 0.0`, `0.0 < calibration_factor <= 1.5`, `night_threshold_kw > 0.0`
@@ -65,8 +65,8 @@
 ### `soiling.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`compute_daily_pr_tc(hourly_df, inverter_ceiling_kw=4.95, min_poa_wm2=500.0)`**:
   - Filters unclipped, stable high-irradiance hours ($G_{\text{poa}} \ge 500\text{ W/m}^2$ and $P < 4.95\text{ kW}$, requiring $\ge 4$ valid hours/day).
-  - Computes temperature-corrected Performance Ratio ($\text{PR}_{\text{tc}}$) and 14-day rolling median ($\text{PR}_{\text{smooth}}$).
-  - Calculates daily soiling loss percentage and classifies status (`clean`, `soiled`, `critical_wash_needed`, `fault_suspect`).
+  - Computes temperature-corrected Performance Ratio ($\text{PR}_{\text{tc}}$), 7-day rolling median ($\text{PR}_{\text{smooth}}$), and 14-day clean baseline (`ref_pr >= calibration_factor * (1.0 - 0.015)`).
+  - Calculates daily soiling loss percentage and classifies status strictly in `('OK', 'WATCH', 'CLEAN')` (`< 2.0%` OK, `2.0% <= loss < 4.0%` WATCH, `>= 4.0%` CLEAN).
 
 ### `sim.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`generate_synthetic_profile(timestamps_utc, capacity_kwp)`**: Generates deterministic synthetic telemetry for testing, including soiling ramps, inverter tripping faults, and sensor drifts.

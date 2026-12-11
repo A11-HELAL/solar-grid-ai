@@ -9,11 +9,11 @@
 ### Locked Architectural Invariants
 - **Chronological Data Partitioning (Constitution Principle V)**: Datasets MUST be split strictly chronologically into **70% Train / 15% Validation / 15% Test**. Random train/test splits or shuffling are strictly forbidden to eliminate lookahead bias and temporal leakage.
 - **Empirical Calibration Factor (0.92)**: The 0.92 calibration factor is calculated exclusively on clean, clear-sky training days ($G_{\text{poa}} / G_{\text{clearsky}} > 0.95$ under high noon conditions). It must NEVER be fitted on validation or test partitions.
-- **Clear-Sky Ratio Modeling**: Rather than predicting raw power directly, advanced models (M3/M4) predict the bounded clear-sky ratio:
+- **Clear-Sky Ratio Modeling**: Rather than predicting raw power directly, the production model (M3) predicts the bounded clear-sky ratio:
   $$r = \text{clip}\left(\frac{P_{\text{actual}}}{P_{\text{clear\_sky}}}, 0.0, 1.1\right)$$
   At inference time, predicted power is reconstructed as $\hat{P} = \hat{r} \times P_{\text{clear\_sky}}$.
 - **Monotone Constraints & Sample Weighting**:
-  - `monotone_constraints`: `+1` for POA irradiance, `-1` for cloud cover, `-1` for ambient/cell temperature (satisfies MR1, MR2, MR3).
+  - `monotone_constraints`: `+1` for `ghi_wm2`, `dni_wm2`, and `kc`; `-1` for `cloud_cover`, `temp_air_c`, and `temp_module_c`; `0` for all remaining features (satisfies MR1, MR2, MR3).
   - `sample_weight = clear_sky_kw`: Downweights low-light twilight samples and zeroes night samples during loss minimization.
 - **Strict Ban on Python `pickle`**: Serializing model weights as `.pkl` or `.joblib` is strictly forbidden due to security vulnerabilities and lack of long-term portability. Models MUST be saved as:
   - `model.json`: Native JSON representation of model weights and tree splits.
@@ -26,11 +26,11 @@
 
 | Model | Architecture | Description | Target |
 | :--- | :--- | :--- | :--- |
-| **M0** | 24h Persistence Baseline | Replays previous day's power adjusted for clear-sky ratio | Raw Power ($kW$) |
-| **M1** | Regularized Linear Ridge | Baseline linear model with L2 regularization | Raw Power ($kW$) |
-| **M2** | Standard LightGBM / XGBoost | Gradient boosted regression trees on raw features | Raw Power ($kW$) |
-| **M3** | Clear-Sky Ratio LightGBM | Residual ratio model with thermal derating | Ratio $r \in [0.0, 1.1]$ |
-| **M4** | Constrained Ratio XGBoost | Physics-guided XGBoost with monotone constraints & sample weights | Ratio $r \in [0.0, 1.1]$ |
+| **M0** | 24h Persistence Baseline | Replays previous day's hourly power: $P_{\text{hat}}(D+1, h) = P_{\text{actual}}(D, h)$ | Raw Power ($kW$) |
+| **M1** | Plain XGBoost on Raw Weather | Gradient boosted trees on raw weather/time features without `pvlib` features | Raw Power ($kW$) |
+| **M2** | Physics-Feat XGBoost | Gradient boosted trees predicting raw kW using `solar_core.features` inputs | Raw Power ($kW$) |
+| **M3** | Physics-Guided Ratio XGBoost | Production model predicting ratio $r$ with `monotone_constraints` & `sample_weight = clear_sky_kw` | Ratio $r \in [0.0, 1.1]$ |
+| **M4** | Experimental LSTM Time-Series | Optional sequence model; promoted only if $>5\%$ better than M3 and passes MR1–MR8 | Ratio / Sequence |
 
 ---
 
@@ -39,7 +39,7 @@
 ### `data_loader.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`load_training_dataset(processed_dir) -> Tuple[train_df, val_df, test_df]`**:
   - Loads processed hourly datasets from `data/processed/`.
-  - Filters out records with quality flags `fault_suspect` and `missing`.
+  - Filters out records with quality flags `fault_suspect`, `missing`, and `out_of_range`.
   - Splits chronologically at 70% and 85% timestamps.
 
 ### `train.py` (Current Status: SKELETON CONTRACT - Sprint 2)
@@ -48,7 +48,7 @@
   - Enforces `monotone_constraints` and passes `sample_weight = train_df['clear_sky_kw']`.
 
 ### `evaluate.py` (Current Status: SKELETON CONTRACT - Sprint 2)
-- **`evaluate_model_metrics(model, test_df) -> Dict[str, float]`**: Computes daytime RMSE, MAE, and NMAE (normalized by 5.0 kW inverter capacity).
+- **`evaluate_model_metrics(model, test_df) -> Dict[str, float]`**: Computes daytime RMSE, MAE, and NMAE (normalized by 5.4 kWp array nameplate capacity).
 - **`run_metamorphic_gate(model, test_df) -> Dict[str, bool]`**: Executes the MR1-MR8 metamorphic verification suite.
 
 ### `export.py` (Current Status: SKELETON CONTRACT - Sprint 2)

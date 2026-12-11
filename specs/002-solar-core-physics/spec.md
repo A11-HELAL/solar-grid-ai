@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-29
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Build the pure physics engine module `solar_core/physics.py` and its comprehensive property/golden test suite `tests/test_physics.py`. Requirements: 1. Pure Functions Only: Must not import network, database, filesystem, or call `datetime.now()`. 2. Implement `calculate_solar_position(times: pd.DatetimeIndex, config: PlantConfig) -> pd.DataFrame` utilizing `pvlib.solarposition.get_solarposition` enforcing explicit UTC timestamps. 3. Implement `calculate_clear_sky_poa(times: pd.DatetimeIndex, config: PlantConfig) -> pd.Series` using `pvlib.clearsky.ineichen` and Transposition model `pvlib.irradiance.get_total_irradiance` matching site tilt (20 deg) and azimuth (0 deg North). 4. Implement `calculate_clear_sky_power(times: pd.DatetimeIndex, config: PlantConfig, cell_temp_c: Optional[pd.Series] = None) -> pd.Series` applying the system capacity (5.4 kWp), calibration factor (0.92), and temperature derating (gamma = -0.004/C, ref 25C). 5. Implement `is_night(clear_sky_power_kw: pd.Series, threshold_kw: float = 0.1) -> pd.Series` enforcing Engineering Decision #1. 6. Provide property tests verifying MR4 (night power identically 0) and golden test matching June/December Solstice known curves for Alice Springs. 7. Comply strictly with Hardware Rules: Sequential execution, no multiprocessing pools, pure type hints."
 

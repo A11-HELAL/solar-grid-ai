@@ -12,7 +12,7 @@
 - **Three Core Operational Views**:
   1. **Plant Overview**: Real-time generation, current inverter headroom (5.0 kW ceiling), solar zenith, and plant metadata.
   2. **Forecast & Health**: 24-48h day-ahead forecast vs actual generation, guardrail activation markers, daily $\text{PR}_{\text{tc}}$ trend, and estimated soiling derating curve.
-  3. **Anomaly Deep Dive**: Quality flag distribution (`ok`, `interpolated`, `missing`, `fault_suspect`, `night`), inverter clipping visualization, and active system alerts.
+  3. **Anomaly Deep Dive**: Quality flag distribution (`ok`, `interpolated`, `missing`, `fault_suspect`, `out_of_range`), inverter clipping visualization, and active system alerts.
 
 ---
 

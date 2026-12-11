@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-11-18)**: Archived October draft. Use `docs/SG_Master_Spec.md` and `packages/solar_core/EGM.md` as the Single Source of Truth.
+
 # Data Model: Foundational Solar Core Configuration & Contracts
 
 **Feature**: `001-solar-core-config`

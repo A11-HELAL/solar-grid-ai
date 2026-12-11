@@ -88,3 +88,66 @@ def test_parses_utc_and_sorts_timestamps(tmp_path: Path) -> None:
     assert weather_df["ts_utc"].is_monotonic_increasing
     assert weather_df["ts_utc"].dt.hour.tolist() == [0, 1, 2]
     assert weather_df["ghi_wm2"].tolist() == [622.0, 724.0, 828.0]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        "ts_utc,ghi_wm2,dni_wm2,dhi_wm2,temp_ambient_c,wind_speed_ms,cloud_cover_pct\n",
+        VALID_CSV.replace("+00:00", ""),
+        VALID_CSV.replace("2023-01-01 01:00:00+00:00", "2023-01-01 01:00:00"),
+        VALID_CSV.replace("2023-01-01 01:00:00+00:00", "2023-01-01 00:00:00+00:00"),
+        VALID_CSV.replace("2023-01-01 01:00:00+00:00", "2023-01-01T02:00:00+02:00"),
+        VALID_CSV.replace("2023-01-01 01:00:00+00:00", "not-a-timestamp"),
+        "ts_utc,ghi_wm2,dni_wm2,dhi_wm2,temp_ambient_c,wind_speed_ms,cloud_cover_pct\n1672531200,622.0,761.1,130.0,29.8,2.06,100\n",
+        VALID_CSV.replace("622.0", "True"),
+        "ts_utc,ghi_wm2,dni_wm2,dhi_wm2,temp_ambient_c,wind_speed_ms,cloud_cover_pct\n2023-01-01T00:00:00Z,True,1.0,1.0,20.0,1.0,10\n",
+        VALID_CSV.replace("622.0", "bad_num"),
+        VALID_CSV.replace("622.0", "inf"),
+        VALID_CSV.replace("29.8", "-inf"),
+        VALID_CSV.replace("622.0", "-1.0"),
+        VALID_CSV.replace("761.1", "-5.0"),
+        VALID_CSV.replace("130.0", "-0.1"),
+        VALID_CSV.replace("2.06", "-0.5"),
+        VALID_CSV.replace(",100\n", ",-1\n"),
+        VALID_CSV.replace(",100\n", ",100.1\n"),
+    ],
+    ids=[
+        "empty_file",
+        "zero_data_rows",
+        "all_naive_timestamps",
+        "mixed_aware_and_naive_timestamps",
+        "duplicate_utc_string",
+        "duplicate_utc_different_offset",
+        "invalid_ts_utc",
+        "numeric_ts_utc",
+        "bool_in_mixed_numeric_column",
+        "all_bool_numeric_column",
+        "non_numeric_string",
+        "pos_inf_value",
+        "neg_inf_value",
+        "negative_ghi",
+        "negative_dni",
+        "negative_dhi",
+        "negative_wind",
+        "cloud_cover_below_0",
+        "cloud_cover_above_100",
+    ],
+)
+def test_invalid_weather_payloads_raise_value_error(tmp_path: Path, content: str) -> None:
+    """Verify empty CSVs, naive/duplicate timestamps, non-numeric/bool/Inf, and out-of-bounds fail."""
+    with pytest.raises(ValueError):
+        ingest_open_meteo(write_csv(tmp_path, content))
+
+
+def test_mixed_valid_offsets_normalize_to_utc_and_sort(tmp_path: Path) -> None:
+    """Verify distinct timezone-aware offsets convert cleanly to sorted UTC timestamps."""
+    content = (
+        "ts_utc,ghi_wm2,dni_wm2,dhi_wm2,temp_ambient_c,wind_speed_ms,cloud_cover_pct\n"
+        "2023-01-01T03:00:00+02:00,724.0,618.8,225.0,33.6,3.92,100\n"
+        "2023-01-01T00:00:00Z,622.0,761.1,130.0,29.8,2.06,0\n"
+    )
+    weather_df = ingest_open_meteo(write_csv(tmp_path, content))
+    assert weather_df["ts_utc"].dt.hour.tolist() == [0, 1]
+    assert weather_df["ghi_wm2"].tolist() == [622.0, 724.0]

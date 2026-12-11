@@ -76,7 +76,7 @@
 | `azimuth` | `0.0` | زاوية اتجاه الألواح بالدرجات (موجّهة للشمال الجغرافي الحقيقي لأن الموقع في النصف الجنوبي للأرض). |
 | `gamma` | `-0.004` | معامل الفقد الحراري للقدرة (لكل درجة مئوية فوق 25°C بمعدل انخفاض 0.4%/°C). |
 | `calibration_factor` | `0.92` | معامل المعايرة الموقعي الثابت (محسوب إحصائياً بقيمة 0.924 من وسيط أصفى ساعات التدريب ذات الإشعاع المائل \>= 500 W/m²). |
-| `night_elevation_deg` | `5.0` | زاوية ارتفاع الشمس الدنيا لاعتبار الوقت نهاراً (أقل من ذلك يُعد ليلاً بصرياً وفيزيائياً). |
+| `night_zenith_deg` | `90.0` | زاوية سمت الرأس الظاهرية الحدية (`apparent_zenith >= 90.0°`) لاعتبار الوقت ليلاً إلى جانب عتبة `clear_sky_kw < 0.1 kW`. |
 | `min_clear_sky_kw` | `0.1` | الحد الأدنى لقدرة السماء الصافية لمنع أخطاء القسمة الصفرية وقت الشروق والغروب (\~2% من السعة). |
 | `max_ratio_clip` | `1.1` | السقف الرياضي لنسبة الإنتاج لاستيعاب ظاهرة تعزيز السحب الإشعاعي (Cloud Enhancement). |
 | `poa_min_wm2` | `500.0` | العتبة الدنيا للإشعاع المائل المعتمد في تتبع اتساخ الألواح لضمان استقرار التشغيل الكهربائي. |
@@ -184,7 +184,7 @@
 ## **1\. موقع الشمس وإشعاع السماء الصافية (`solar_core/physics.py`)**
 
 * تُحسب زوايا مسار الشمس (زاوية الارتفاع `solar_elevation`، وزاوية السمت `solar_azimuth`، وزاوية اتجاه قمة الرأس `solar_zenith`) اعتماداً على إحداثيات المحطة والتوقيت العالمي المنسق UTC عبر مكتبة `pvlib.solarposition.get_solarposition`.  
-* يُحسب إشعاع السماء الصافية على المستوى الأفقي الكلي (`G_clear_GHI`)، والمباشر العمودي (`G_clear_DNI`)، والمشتت الأفقي (`G_clear_DHI`) عبر نموذج Ineichen، ثم يُسقط الإشعاع على سطح الألواح المائل بزاوية 20° باتجاه الشمال للحصول على الإشعاع المائل في السماء الصافية `G_POA_clear` بوحدة W/m² باستخدام نموذج Hay-Davies في دالة `pvlib.irradiance.get_total_irradiance`.
+* يُحسب إشعاع السماء الصافية على المستوى الأفقي الكلي (`G_clear_GHI`)، والمباشر العمودي (`G_clear_DNI`)، والمشتت الأفقي (`G_clear_DHI`) عبر نموذج Ineichen، ثم يُسقط الإشعاع على سطح الألواح المائل بزاوية 20° باتجاه الشمال للحصول على الإشعاع المائل في السماء الصافية `G_POA_clear` بوحدة W/m² باستخدام نموذج التحويل القياسي (`isotropic` الافتراضي في `pvlib`) في دالة `pvlib.irradiance.get_total_irradiance`.
 
 ## **2\. النموذج الحراري للوح الكهروضوئي (Faiman Module Temperature Model)**
 
@@ -200,7 +200,7 @@ T_module = T_air + G_POA / (U0 + U1 × wind_speed)
 * `T_air`: درجة حرارة الهواء المحيط على ارتفاع مترين (°C).  
 * `G_POA`: الإشعاع الشمسي الكلي الساقط على مستوى الألواح المائل (W/m²).  
 * `wind_speed`: سرعة الرياح على ارتفاع 10 أمتار (m/s) المستوردة من Open-Meteo لتعويض حساس الرياح المتعطل بالموقع.  
-* المعاملات المعتمدة للألواح السيليكونية ذات التثبيت الأرضي المفتوح: `U0 = 25.0 W/(m²·°C)` و `U1 = 1.2 W/(m²·°C) / (m/s)`.
+* المعاملات المعتمدة للألواح السيليكونية ذات التثبيت الأرضي المفتوح: `U0 = 25.0 W/(m²·°C)` و `U1 = 6.84 W/(m²·°C) / (m/s)`.
 
 ## **3\. سقف إنتاج السماء الصافية المعاير («الجبل الفيزيائي» \- `clear_sky_kw`)**
 
@@ -237,7 +237,7 @@ if is_night:
 لمنع انفجار العمليات الحسابية عند القسمة على قيم إشعاع شديدة الصغر وقت بزوغ الشمس أو مغيبها (والتي تسببت في وصول مؤشر الأداء الخام في سجلات المحطة إلى أرقام غير منطقية تجاوزت 100,000%)، تُعرف حالة الليل فيزيائياً وبرمجياً بالدالة:
 
 ```
-is_night = (solar_elevation < 5.0) or (clear_sky_kw < 0.1)
+is_night = (apparent_zenith >= 90.0) or (clear_sky_kw < 0.1)
 ```
 
 تُستبعد الساعات التي يتحقق فيها هذا الشرط تماماً من حسابات نسب التدريب، مع إلزام النموذج وحارس الجودة بقفل التوقع عند الصفر التام خلالها.
@@ -437,102 +437,131 @@ final_kw = min( inverter_max_kw, final_kw )
 
 1. **جدول تعريف المحطات (`plants`):**
 
-```
+```sql
 CREATE TABLE IF NOT EXISTS plants (
-    plant_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    lat DOUBLE PRECISION NOT NULL,
-    lon DOUBLE PRECISION NOT NULL,
-    tz TEXT NOT NULL,
-    capacity_kwp DOUBLE PRECISION NOT NULL,
-    inverter_max_kw DOUBLE PRECISION NOT NULL,
-    tilt DOUBLE PRECISION NOT NULL,
-    azimuth DOUBLE PRECISION NOT NULL,
-    gamma DOUBLE PRECISION NOT NULL,
-    calibration_factor DOUBLE PRECISION NOT NULL
+    plant_id            VARCHAR(32)      NOT NULL,
+    name                TEXT             NOT NULL,
+    lat                 DOUBLE PRECISION NOT NULL,
+    lon                 DOUBLE PRECISION NOT NULL,
+    elevation_m         DOUBLE PRECISION NOT NULL,
+    tz                  VARCHAR(64)      NOT NULL,
+    capacity_kwp        DOUBLE PRECISION NOT NULL,
+    inverter_ac_cap_kw  DOUBLE PRECISION NOT NULL,
+    tilt_deg            DOUBLE PRECISION NOT NULL,
+    azimuth_deg         DOUBLE PRECISION NOT NULL,
+    gamma               DOUBLE PRECISION NOT NULL,
+    calibration_factor  DOUBLE PRECISION NOT NULL,
+    ref_temp_c          DOUBLE PRECISION NOT NULL,
+    night_threshold_kw  DOUBLE PRECISION NOT NULL,
+    CONSTRAINT pk_plants PRIMARY KEY (plant_id),
+    CONSTRAINT ck_plants_capacity_kwp CHECK (capacity_kwp > 0),
+    CONSTRAINT ck_plants_inverter_ac_cap_kw CHECK (inverter_ac_cap_kw > 0),
+    CONSTRAINT ck_plants_capacity_exceeds_inverter CHECK (capacity_kwp > inverter_ac_cap_kw),
+    CONSTRAINT ck_plants_tilt_deg CHECK (tilt_deg BETWEEN 0 AND 90),
+    CONSTRAINT ck_plants_azimuth_deg CHECK (azimuth_deg >= 0 AND azimuth_deg < 360)
 );
 ```
 
 2. **جدول القياسات الفعلية للمحطة (`measurements`):**
 
-```
+```sql
 CREATE TABLE IF NOT EXISTS measurements (
-    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
-    ts_utc TIMESTAMPTZ NOT NULL,
-    power_kw DOUBLE PRECISION NOT NULL,
-    poa_wm2 DOUBLE PRECISION,
-    ghi_wm2 DOUBLE PRECISION,
-    temp_air_c DOUBLE PRECISION,
-    temp_module_c DOUBLE PRECISION,
-    wind_ms DOUBLE PRECISION,
-    quality_flag TEXT NOT NULL DEFAULT 'ok',
-    PRIMARY KEY (plant_id, ts_utc)
+    plant_id        VARCHAR(32)      NOT NULL,
+    ts_utc          TIMESTAMPTZ      NOT NULL,
+    ghi_wm2         DOUBLE PRECISION,
+    poa_wm2         DOUBLE PRECISION,
+    temp_air_c      DOUBLE PRECISION,
+    temp_module_c   DOUBLE PRECISION,
+    wind_speed_ms   DOUBLE PRECISION,
+    power_kw        DOUBLE PRECISION,
+    quality_flag    VARCHAR(32)      NOT NULL,
+    CONSTRAINT pk_measurements PRIMARY KEY (plant_id, ts_utc),
+    CONSTRAINT fk_measurements_plant FOREIGN KEY (plant_id) REFERENCES plants (plant_id),
+    CONSTRAINT ck_measurements_quality_flag CHECK (
+        quality_flag IN ('ok', 'interpolated', 'missing', 'fault_suspect', 'out_of_range')
+    )
 );
 ```
 
 3. **جدول بيانات الطقس المتوقعة (`weather_forecast`):**
 
-```
+```sql
 CREATE TABLE IF NOT EXISTS weather_forecast (
-    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
-    issued_at TIMESTAMPTZ NOT NULL,
-    target_ts_utc TIMESTAMPTZ NOT NULL,
-    ghi_wm2 DOUBLE PRECISION NOT NULL,
-    dni_wm2 DOUBLE PRECISION NOT NULL,
-    dhi_wm2 DOUBLE PRECISION NOT NULL,
-    cloud_cover DOUBLE PRECISION NOT NULL,
-    temp_air_c DOUBLE PRECISION NOT NULL,
-    wind_ms DOUBLE PRECISION NOT NULL,
-    source_mode TEXT NOT NULL,
-    PRIMARY KEY (plant_id, issued_at, target_ts_utc)
+    plant_id         VARCHAR(32)      NOT NULL,
+    issued_at        TIMESTAMPTZ      NOT NULL,
+    ts_utc           TIMESTAMPTZ      NOT NULL,
+    ghi_wm2          DOUBLE PRECISION NOT NULL,
+    dni_wm2          DOUBLE PRECISION NOT NULL,
+    dhi_wm2          DOUBLE PRECISION NOT NULL,
+    poa_wm2          DOUBLE PRECISION,
+    temp_air_c       DOUBLE PRECISION NOT NULL,
+    wind_speed_ms    DOUBLE PRECISION NOT NULL,
+    cloud_cover_pct  DOUBLE PRECISION NOT NULL,
+    CONSTRAINT pk_weather_forecast PRIMARY KEY (plant_id, issued_at, ts_utc),
+    CONSTRAINT fk_weather_forecast_plant FOREIGN KEY (plant_id) REFERENCES plants (plant_id),
+    CONSTRAINT ck_weather_forecast_cloud_cover_pct CHECK (cloud_cover_pct BETWEEN 0 AND 100)
 );
 ```
 
 4. **جدول التنبؤات التشغيلية المزدوجة (`predictions`):**
 
-```
+```sql
 CREATE TABLE IF NOT EXISTS predictions (
-    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
-    target_ts_utc TIMESTAMPTZ NOT NULL,
-    issued_at TIMESTAMPTZ NOT NULL,
-    model_version TEXT NOT NULL,
-    core_version TEXT NOT NULL,
-    clear_sky_kw DOUBLE PRECISION NOT NULL,
-    raw_model_kw DOUBLE PRECISION NOT NULL,
-    final_kw DOUBLE PRECISION NOT NULL,
-    guardrail_activated BOOLEAN NOT NULL DEFAULT FALSE,
-    rule_hit TEXT,
-    fallback_used BOOLEAN NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (plant_id, target_ts_utc, issued_at)
+    plant_id            VARCHAR(32)      NOT NULL,
+    ts_utc              TIMESTAMPTZ      NOT NULL,
+    issued_at           TIMESTAMPTZ      NOT NULL,
+    clear_sky_kw        DOUBLE PRECISION NOT NULL,
+    raw_pred_kw         DOUBLE PRECISION NOT NULL,
+    validated_pred_kw   DOUBLE PRECISION NOT NULL,
+    validation_flags    TEXT,
+    model_version       VARCHAR(32)      NOT NULL,
+    core_version        TEXT             NOT NULL,
+    guardrail_activated BOOLEAN          NOT NULL DEFAULT FALSE,
+    rule_hit            TEXT,
+    fallback_used       BOOLEAN          NOT NULL DEFAULT FALSE,
+    CONSTRAINT pk_predictions PRIMARY KEY (plant_id, ts_utc, issued_at, model_version),
+    CONSTRAINT fk_predictions_plant FOREIGN KEY (plant_id) REFERENCES plants (plant_id),
+    CONSTRAINT ck_predictions_clear_sky_kw CHECK (clear_sky_kw >= 0),
+    CONSTRAINT ck_predictions_validated_pred_kw CHECK (validated_pred_kw >= 0)
 );
 ```
 
 5. **جدول التقييم اليومي لصحة المحطة والاتساخ (`plant_health_daily`):**
 
-```
+```sql
 CREATE TABLE IF NOT EXISTS plant_health_daily (
-    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
-    date DATE NOT NULL,
-    pr_tc DOUBLE PRECISION NOT NULL,
-    pr_smooth DOUBLE PRECISION NOT NULL,
-    ref_pr DOUBLE PRECISION NOT NULL,
-    soiling_loss_pct DOUBLE PRECISION NOT NULL,
-    status TEXT NOT NULL,
-    event TEXT,
-    PRIMARY KEY (plant_id, date)
+    plant_id           VARCHAR(32)      NOT NULL,
+    date_utc           DATE             NOT NULL,
+    pr_tc              DOUBLE PRECISION,
+    pr_smooth          DOUBLE PRECISION,
+    ref_pr             DOUBLE PRECISION,
+    soiling_loss_pct   DOUBLE PRECISION NOT NULL,
+    status             VARCHAR(32)      NOT NULL,
+    is_recovery_event  BOOLEAN          NOT NULL DEFAULT FALSE,
+    event              TEXT,
+    CONSTRAINT pk_plant_health_daily PRIMARY KEY (plant_id, date_utc),
+    CONSTRAINT fk_plant_health_daily_plant FOREIGN KEY (plant_id) REFERENCES plants (plant_id),
+    CONSTRAINT ck_plant_health_daily_soiling_loss_pct CHECK (soiling_loss_pct BETWEEN 0 AND 100),
+    CONSTRAINT ck_plant_health_daily_status CHECK (
+        status IN ('OK', 'WATCH', 'CLEAN')
+    )
 );
 ```
 
 6. **جدول التنبيهات التشغيلية والإنذارات (`alerts`):**
 
-```
+```sql
 CREATE TABLE IF NOT EXISTS alerts (
-    id SERIAL PRIMARY KEY,
-    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    type TEXT NOT NULL,
-    severity TEXT NOT NULL,
-    message TEXT NOT NULL
+    id              SERIAL           NOT NULL,
+    plant_id        VARCHAR(32)      NOT NULL,
+    ts_utc          TIMESTAMPTZ      NOT NULL,
+    rule_type       TEXT             NOT NULL,
+    severity        VARCHAR(32)      NOT NULL,
+    message         TEXT             NOT NULL,
+    acknowledged    BOOLEAN          NOT NULL DEFAULT FALSE,
+    CONSTRAINT pk_alerts PRIMARY KEY (id),
+    CONSTRAINT fk_alerts_plant FOREIGN KEY (plant_id) REFERENCES plants (plant_id),
+    CONSTRAINT ck_alerts_severity CHECK (severity IN ('INFO', 'WARNING', 'CRITICAL'))
 );
 ```
 
@@ -601,7 +630,7 @@ raw_model_kw = predict_ratio(model, X) × clear_sky_kw
 ## **القرارات الهندسية السبعة الحاسمة (The 7 Critical Engineering Fixes)**
 
 1. **معالجة نقطة الانفصال الحسابي للإشعاع المنخفض (Low-Irradiance Singularity Fix):**  
-   اعتماد دالة الليل المزدوجة `is_night` (التي تتحقق من زاوية الارتفاع الشمسي `< 5.0°` أو القدرة النظرية `< 0.1 kW`) واستبعاد هذه الساعات من حسابات النسبة الهدف `r`، مع تدريب النموذج بوزن عينات تكاملي `sample_weight = clear_sky_kw` لحصر اهتمام الخوارزمية في الساعات ذات الأثر الإنتاجي الفعلي ومنع تشتتها بأخطاء الشروق والغروب.  
+   اعتماد دالة الليل المزدوجة `is_night` (التي تتحقق من زاوية سمت الرأس الظاهرية `apparent_zenith >= 90.0°` أو القدرة النظرية `clear_sky_kw < 0.1 kW`) واستبعاد هذه الساعات من حسابات النسبة الهدف `r`، مع تدريب النموذج بوزن عينات تكاملي `sample_weight = clear_sky_kw` لحصر اهتمام الخوارزمية في الساعات ذات الأثر الإنتاجي الفعلي ومنع تشتتها بأخطاء الشروق والغروب.  
 2. **ضبط الرتابة الفيزيائية والحد الحراري لضمان اجتياز `MR2`:**  
    تفعيل قيود الرتابة الصلبة (`monotone_constraints`) في خوارزمية XGBoost بفرض الاتجاه السلبي `-1` لدرجات الحرارة، مع إدماج معامل الفقد الحراري للسيليكون في معادلة سقف السماء الصافية لضمان تقليص القدرة المتوقعة بنسبة تتراوح بين 3% و 15% عند قفز درجات الحرارة بمقدار 20°C نهاراً.  
 3. **معالجة غياب قراءات الرياح وحرارة الألواح عبر Faiman و Open-Meteo:**  

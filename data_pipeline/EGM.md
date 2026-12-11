@@ -13,8 +13,8 @@
   1. `ok`: Clean, physically verified measurement.
   2. `interpolated`: Missing data spanning $\le 2$ consecutive hours, linearly interpolated.
   3. `missing`: Gap $> 2$ hours. Left as NaN with flag `missing`; NEVER interpolated.
-  4. `fault_suspect`: Daytime high irradiance ($G_{\text{poa}} > 200\text{ W/m}^2$) with frozen or near-zero power ($< 0.05\text{ kW}$). Excluded from training sets; preserved for anomaly detection benchmarks.
-  5. `night`: Solar zenith $> 90^\circ$ or clear-sky power $< 0.1\text{ kW}$. Power clamped strictly to $0.0\text{ kW}$.
+  4. `fault_suspect`: Daytime high irradiance ($G_{\text{poa}} \ge 300\text{ W/m}^2$ for $\ge 2\text{h}$) with frozen or near-zero power ($< 0.05\text{ kW}$). Excluded from training sets; preserved for anomaly detection benchmarks.
+  5. `out_of_range`: Measurements violating physical bounds (e.g., negative daytime power, $> 1.2 \times \text{capacity\_kwp}$, or out-of-range irradiance/temperature). Normal nighttime zero-power observations retain `'ok'`; `'night'` is never a valid quality flag.
 - **Raw DKASC Invariants**:
   - Target CSV SHA-256: `eaa2a6515f77bb226315816639528d75e68a6ba9a4f6fdded1943d99736523e0`.
   - Corrupted Record: Skip corrupted line 1,767,915 (contains 23 fields instead of 14).
@@ -24,12 +24,13 @@
 
 ## 2. Module Roster & Current Implementation Status
 
-### `ingest.py` (Current Status: PARTIALLY IMPLEMENTED - 6 Passing Tests)
+### `ingest.py` (Current Status: PARTIALLY IMPLEMENTED - 26 Passing Tests)
 - **`ingest_open_meteo(csv_path)`** *(IMPLEMENTED)*:
   - Loads hourly weather dataset (`data/raw/open_meteo_dka_2023_2025.csv`).
-  - Validates exact schema: `ts_utc`, `ghi_wm2`, `dni_wm2`, `dhi_wm2`, `temp_ambient_c`, `wind_speed_ms`, `cloud_cover_pct`.
-  - Validates UTC timezone parsing and enforces zero NaN values.
-  - Verified by 6 unit tests in `tests/test_weather_ingest.py`.
+  - Rejects empty CSVs (0 bytes or 0 data rows) and validates exact column order: `ts_utc`, `ghi_wm2`, `dni_wm2`, `dhi_wm2`, `temp_ambient_c`, `wind_speed_ms`, `cloud_cover_pct`.
+  - Rejects timezone-naive or duplicate `ts_utc` timestamps, normalizes distinct aware offsets to UTC, and sorts chronologically.
+  - Rejects `bool`, non-numeric, `NaN`, and `Inf`/`-Inf` values, and enforces physical bounds (`ghi_wm2 >= 0`, `dni_wm2 >= 0`, `dhi_wm2 >= 0`, `wind_speed_ms >= 0`, `0 <= cloud_cover_pct <= 100`).
+  - Verified by 26 unit tests in `tests/test_weather_ingest.py`.
 - **`ingest_raw_dka(csv_path)`** *(SKELETON CONTRACT - Sprint 1)*:
   - Streaming chunked parser for multi-gigabyte raw DKASC 5-minute CSV.
   - Handles line skips, column renaming, and initial range checks.

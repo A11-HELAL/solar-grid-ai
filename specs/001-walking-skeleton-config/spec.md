@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-31
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Build the foundational Walking Skeleton and Room 2 Configuration Module (001-walking-skeleton-config): 1. Initialize the 8-room directory layout (data_pipeline, packages/solar_core, ml_training, db, worker, api, ui, tests, data/raw, data/processed, models/ACTIVE) with empty __init__.py and stub files so all team tracks can work in parallel. 2. Create plant_config.yaml at the repository root containing the locked DKASC Site 14 (dka_01) physical constants. 3. Implement packages/solar_core/config.py with a pure, immutable PlantConfig dataclass (frozen=True) and a load_plant_config(path) function that validates physical bounds (capacity_kwp > inverter_ac_cap_kw > 0, tilt in [0, 90], calibration_factor in (0, 1.5]) and raises ValueError on invalid inputs. 4. Establish requirements.txt and verify docs/openapi.json contract existence."
 

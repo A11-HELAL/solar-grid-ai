@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from openapi_spec_validator import validate_spec
+from openapi_spec_validator import validate
 
 from api.main import app
 
@@ -37,7 +37,7 @@ def test_openapi_contract_is_valid(repo_root: Path) -> None:
     """Independently validate the frozen contract as OpenAPI 3.0.3."""
     openapi_path = repo_root / "docs" / "openapi.json"
     data = json.loads(openapi_path.read_text(encoding="utf-8"))
-    validate_spec(data)
+    validate(data)
 
 
 def test_contract_and_generated_schema_have_required_api_parity(repo_root: Path) -> None:

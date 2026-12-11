@@ -19,11 +19,8 @@ from solar_core.features import (
     make_target,
 )
 from solar_core.physics import (
-    calculate_clear_sky_poa,
-    calculate_clear_sky_power,
     calculate_faiman_cell_temperature,
     calculate_solar_position,
-    is_night,
 )
 
 
