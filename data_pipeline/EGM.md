@@ -31,14 +31,13 @@
   - Rejects timezone-naive or duplicate `ts_utc` timestamps, normalizes distinct aware offsets to UTC, and sorts chronologically.
   - Rejects `bool`, non-numeric, `NaN`, and `Inf`/`-Inf` values, and enforces physical bounds (`ghi_wm2 >= 0`, `dni_wm2 >= 0`, `dhi_wm2 >= 0`, `wind_speed_ms >= 0`, `0 <= cloud_cover_pct <= 100`).
   - Verified by 26 unit tests in `tests/test_weather_ingest.py`.
-- **`ingest_raw_dka(csv_path)`** *(SKELETON CONTRACT - Sprint 1)*:
-  - Streaming chunked parser for multi-gigabyte raw DKASC 5-minute CSV.
-  - Handles line skips, column renaming, and initial range checks.
+- **`ingest_raw_dka(csv_path)` / `read_site_raw(csv_path)`** *(IMPLEMENTED - Sprint 1)*:
+  - Reads the raw DKASC 5-minute CSV, repairs glued records (line 1,767,915) by splitting on the timestamp.
+- **`aggregate_site_hourly(site_df)`** *(IMPLEMENTED)*: subtracts 9.5 h FIRST, then `resample('1h', closed='right', label='right')`, >= 8 of 12 readings per hour; canonical `power_kw`, `poa_wm2`; drops `Wind_Speed`, `Performance_Ratio`.
+- **`load_weather_hourly(csv_path)` / `normalize_open_meteo_raw(csv_path)`** *(IMPLEMENTED)*: canonical file -> `ingest_open_meteo`; raw Open-Meteo download -> canonical `WEATHER_COLUMNS` (wind km/h -> m/s).
+- **`merge_hourly(site_hourly, weather)` / `ingest(site_csv, weather_csv)`** *(IMPLEMENTED)*: left join on a complete hourly UTC index (NaN holes kept).
 
-### `clean.py` (Current Status: SKELETON CONTRACT - Sprint 1)
-- **`clean_and_resample_hourly(raw_df)`**:
-  - Executes `-9.5h` shift to convert Darwin timestamps to UTC.
-  - Applies `resample('1h', closed='right', label='right')`.
-  - Tags every record with one of the 5 canonical quality flags.
-  - Computes Faiman module temperature ($T_{\text{cell}}$) using `solar_core.physics`.
-  - Exports clean parquet and CSV files to `data/processed/`.
+### `clean.py` (Current Status: IMPLEMENTED - Sprint 1, see `tests/test_room1_pipeline.py`)
+- **`clean(merged)`** / **`clean_and_resample_hourly(raw_df, weather_df)`**: night standby clamp (-0.004 kW -> 0.0, stays `ok`), gaps <= 2 h interpolated, > 2 h left NaN, the 5 canonical flags (priority `missing > out_of_range > fault_suspect > interpolated > ok`), Faiman `temp_module_c`.
+- **`build_model_table(hourly_clean)`**: only `ok`/`interpolated`, zero NaN, no on-site sensors, chronological 70/15/15 `split`.
+- **`pipeline.run(site_csv, weather_csv, out_dir)`**: writes `merged_hourly_utc.csv`, `hourly_clean.csv`, `model_table.csv` (`ts_utc` as ISO-8601 `Z`) to `data/processed/` (gitignored).
