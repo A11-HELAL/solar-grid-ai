@@ -68,7 +68,8 @@ QUALITY_FLAGS = (FLAG_OK, FLAG_INTERP, FLAG_MISSING, FLAG_FAULT, FLAG_RANGE)
 TRAINABLE_FLAGS = (FLAG_OK, FLAG_INTERP)   # only these reach model_table.csv
 
 MAX_INTERP_GAP_H = 2     # <= 2 h interpolate, > 2 h missing
-NIGHT_ELEVATION_DEG = 5.0
+NIGHT_ELEVATION_DEG = 5.0   # night = solar elevation below this
+NIGHT_POA_NOISE_WM2 = 5.0   # night POA readings below this are sensor noise -> 0.0
 
 # fault_suspect (a): power < 0.05 kW while irradiance >= 300 W/m2 for >= 2 h in a row
 FAULT_POWER_KW = 0.05

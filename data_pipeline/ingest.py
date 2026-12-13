@@ -119,7 +119,7 @@ def ingest_open_meteo(csv_path: Path = DEFAULT_WEATHER_CSV_PATH) -> pd.DataFrame
 # ---------------------------------------------------------------------------------
 _TS = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
 _QUOTED_SPLIT = re.compile(rf'(?="{_TS}")')
-_PLAIN_SPLIT = re.compile(rf"(?<![\d\-: ])(?={_TS})")
+_PLAIN_SPLIT = re.compile(rf"(?<!^)(?={_TS})")   # any timestamp that is not at line start
 
 
 def read_site_raw(csv_path: Path) -> pd.DataFrame:
@@ -248,15 +248,19 @@ def normalize_open_meteo_raw(csv_path: Path) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Open-Meteo file is missing columns: {missing}")
     frame = frame[list(C.OPEN_METEO_RENAME)].rename(columns=C.OPEN_METEO_RENAME)
-    if "km/h" in units["wind_speed_10m"].lower():
-        frame["wind_speed_ms"] = frame["wind_speed_ms"] * C.KMH_TO_MS
-    frame["ts_utc"] = pd.to_datetime(frame["time"] if "time" in frame else frame["ts_utc"]).dt.tz_localize("UTC")
+    frame["ts_utc"] = pd.to_datetime(frame["ts_utc"], utc=True)   # naive, 'Z' and +00:00 all work
     frame = frame[list(WEATHER_COLUMNS)]
+    if frame.empty:
+        raise ValueError(f"Open-Meteo file has no data rows: {csv_path}")
+    numeric = list(WEATHER_COLUMNS[1:])
+    frame[numeric] = frame[numeric].apply(pd.to_numeric, errors="coerce")
     if frame.isna().any().any():
-        raise ValueError(f"Open-Meteo file has NaN values in: {frame.columns[frame.isna().any()].tolist()}")
-    _validate_numeric_columns(frame)
+        raise ValueError(f"Open-Meteo file has NaN/non-numeric values in: {frame.columns[frame.isna().any()].tolist()}")
+    _validate_numeric_columns(frame)          # BEFORE any unit conversion
     if frame["ts_utc"].duplicated().any():
         raise ValueError("Open-Meteo file contains duplicate timestamps")
+    if "km/h" in units["wind_speed_10m"].lower():
+        frame["wind_speed_ms"] = frame["wind_speed_ms"] * C.KMH_TO_MS
     return frame.sort_values("ts_utc", kind="stable").reset_index(drop=True)
 
 
@@ -278,6 +282,11 @@ def merge_hourly(site_hourly: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFra
     """
     start = max(site_hourly.index.min(), weather.index.min())
     end = min(site_hourly.index.max(), weather.index.max())
+    if start > end:
+        raise ValueError(
+            f"Site data ({site_hourly.index.min()} .. {site_hourly.index.max()}) and weather data "
+            f"({weather.index.min()} .. {weather.index.max()}) do not overlap"
+        )
     full = pd.date_range(start, end, freq="1h", name=C.INDEX_NAME)
     return pd.DataFrame(index=full).join(weather).join(site_hourly)
 

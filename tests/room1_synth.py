@@ -59,7 +59,7 @@ def make_site(path, glue=True):
         keep &= ~((utc > h - pd.Timedelta(hours=1)) & (utc <= h))
     utc = utc[keep]
     ghi = sun(utc)
-    power = ghi * 0.01                                    # kW
+    power = ghi * 0.005                                   # kW (max ~4.5, like the real plant)
     for h in FAULT_HOURS:
         power[(utc > h - pd.Timedelta(hours=1)) & (utc <= h)] = 0.0
     def hours(hs):
