@@ -3,6 +3,7 @@
 from .config import PlantConfig, load_plant_config
 from .features import (
     FEATURE_COLUMNS,
+    HOURLY_LABEL_TO_CENTER,
     MONOTONE_CONSTRAINTS,
     build_features,
     extract_features,
@@ -51,6 +52,7 @@ __all__ = [
     "is_night",
     "FEATURE_COLUMNS",
     "MONOTONE_CONSTRAINTS",
+    "HOURLY_LABEL_TO_CENTER",
     "build_features",
     "make_target",
     "extract_features",

@@ -60,7 +60,10 @@ MONOTONE_CONSTRAINTS: tuple[int, ...] = (
     0,
 )
 
+HOURLY_LABEL_TO_CENTER: pd.Timedelta = pd.Timedelta(minutes=30)
 MAX_RATIO_CLIP: float = 1.25
+MAX_SOILING_LOSS_PCT: float = 100.0
+PERCENT_TO_FRACTION_DIVISOR: float = 100.0
 MAX_KC_CLIP: float = 1.2
 MIN_CLEAR_SKY_GHI_WM2: float = 10.0
 MIN_CLOUD_COVER_PCT: float = 0.0
@@ -80,6 +83,7 @@ _ALIASES: dict[str, tuple[str, ...]] = {
 __all__ = [
     "FEATURE_COLUMNS",
     "MONOTONE_CONSTRAINTS",
+    "HOURLY_LABEL_TO_CENTER",
     "build_features",
     "make_target",
     "extract_features",
@@ -291,8 +295,69 @@ def _compute_kc(
     return np.where(day_clear_ghi, np.clip(kc_raw, 0.0, MAX_KC_CLIP), 0.0)
 
 
-def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFrame:
+def _validate_geometry_offset(geometry_offset: object) -> pd.Timedelta:
+    """Validate that ``geometry_offset`` is a non-NA pandas Timedelta."""
+    if isinstance(geometry_offset, (bool, np.bool_)) or not isinstance(geometry_offset, pd.Timedelta):
+        raise ValueError(
+            f"geometry_offset must be a pandas Timedelta, got {type(geometry_offset).__name__}"
+        )
+    if pd.isna(geometry_offset):
+        raise ValueError("geometry_offset must not be NaT")
+    return geometry_offset
+
+
+def _validate_soiling_loss_series(
+    soiling_loss_pct: Optional[pd.Series],
+    expected_index: pd.Index,
+) -> Optional[pd.Series]:
+    """Validate optional soiling loss percentages strictly within [0.0, 100.0)."""
+    if soiling_loss_pct is None:
+        return None
+    validated = _validate_numeric_series(
+        soiling_loss_pct,
+        "soiling_loss_pct",
+        expected_index=expected_index,
+        non_negative=True,
+    )
+    if (validated.to_numpy(dtype="float64") >= MAX_SOILING_LOSS_PCT).any():
+        raise ValueError(f"soiling_loss_pct must be < {MAX_SOILING_LOSS_PCT}")
+    return validated
+
+
+def _extract_validated_weather(
+    weather_df: pd.DataFrame,
+    times_utc: pd.DatetimeIndex,
+    geometry_times_utc: pd.DatetimeIndex,
+) -> dict[str, pd.Series]:
+    """Extract and validate canonical and aliased weather series without mutating caller data."""
+    return {
+        "ghi": _require_irradiance_series(weather_df, "ghi_wm2", geometry_times_utc),
+        "dni": _require_irradiance_series(weather_df, "dni_wm2", geometry_times_utc),
+        "dhi": _require_irradiance_series(weather_df, "dhi_wm2", geometry_times_utc),
+        "cloud": _resolve_alias_column(
+            weather_df,
+            "cloud_cover",
+            times_utc,
+            min_value=MIN_CLOUD_COVER_PCT,
+            max_value=MAX_CLOUD_COVER_PCT,
+        ),
+        "temp_air": _resolve_alias_column(weather_df, "temp_air_c", geometry_times_utc),
+        "wind": _resolve_alias_column(weather_df, "wind_ms", geometry_times_utc, non_negative=True),
+    }
+
+
+def build_features(
+    weather_df: pd.DataFrame,
+    config: PlantConfig,
+    *,
+    geometry_offset: pd.Timedelta = HOURLY_LABEL_TO_CENTER,
+) -> pd.DataFrame:
     """Build the locked 16-column PGML feature matrix from weather inputs.
+
+    By default (``geometry_offset=HOURLY_LABEL_TO_CENTER``, 30 minutes), solar
+    geometry and clear-sky physics are evaluated at the midpoint ``ts_utc - offset``
+    to match right-labeled preceding-hour aggregations, while keeping output
+    timestamps and cyclical encodings anchored to ``ts_utc``.
 
     Parameters
     ----------
@@ -303,6 +368,9 @@ def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFram
         ``cloud_cover``, ``temp_air_c``, and ``wind_ms``.
     config : PlantConfig
         Immutable plant configuration.
+    geometry_offset : pd.Timedelta, default HOURLY_LABEL_TO_CENTER
+        Backward shift applied when computing instantaneous solar geometry and
+        clear-sky irradiance/power (``pd.Timedelta(0)`` uses label timestamps directly).
 
     Returns
     -------
@@ -315,42 +383,40 @@ def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFram
     TypeError
         If ``weather_df`` is not a ``DataFrame`` or ``config`` is not a ``PlantConfig``.
     ValueError
-        If input columns, timestamps, numeric dtypes, or physical bounds are invalid.
+        If input columns, timestamps, numeric dtypes, ``geometry_offset``, or
+        physical bounds are invalid.
     """
     if not isinstance(weather_df, pd.DataFrame):
         raise TypeError(f"weather_df must be a pandas DataFrame, got {type(weather_df).__name__}")
     if not isinstance(config, PlantConfig):
         raise TypeError(f"config must be a PlantConfig, got {type(config).__name__}")
     _validate_finite_float(config.capacity_kwp, "config.capacity_kwp", strictly_positive=True)
+    offset = _validate_geometry_offset(geometry_offset)
     if weather_df.empty:
         raise ValueError("weather_df must not be empty")
 
     times_utc = _extract_utc_index(weather_df)
-    ghi = _require_irradiance_series(weather_df, "ghi_wm2", times_utc)
-    dni = _require_irradiance_series(weather_df, "dni_wm2", times_utc)
-    dhi = _require_irradiance_series(weather_df, "dhi_wm2", times_utc)
-    cloud = _resolve_alias_column(
-        weather_df,
-        "cloud_cover",
-        times_utc,
-        min_value=MIN_CLOUD_COVER_PCT,
-        max_value=MAX_CLOUD_COVER_PCT,
-    )
-    temp_air = _resolve_alias_column(weather_df, "temp_air_c", times_utc)
-    wind = _resolve_alias_column(weather_df, "wind_ms", times_utc, non_negative=True)
+    geometry_times_utc = times_utc - offset
+    weather = _extract_validated_weather(weather_df, times_utc, geometry_times_utc)
 
-    solpos = calculate_solar_position(times_utc, config)
-    poa_forecast = _calculate_forecast_poa(solpos, ghi, dni, dhi, config)
-    temp_module_c = calculate_faiman_cell_temperature(poa_forecast, temp_air, wind)
-    poa_clear_wm2 = calculate_clear_sky_poa(times_utc, config)
-    clear_temp = calculate_faiman_cell_temperature(poa_clear_wm2, temp_air, wind)
-    clear_sky_kw = calculate_clear_sky_power(times_utc, config, cell_temp_c=clear_temp)
+    solpos = calculate_solar_position(geometry_times_utc, config)
+    poa_forecast = _calculate_forecast_poa(
+        solpos, weather["ghi"], weather["dni"], weather["dhi"], config
+    )
+    temp_module_c = calculate_faiman_cell_temperature(
+        poa_forecast, weather["temp_air"], weather["wind"]
+    )
+    poa_clear_wm2 = calculate_clear_sky_poa(geometry_times_utc, config)
+    clear_temp = calculate_faiman_cell_temperature(
+        poa_clear_wm2, weather["temp_air"], weather["wind"]
+    )
+    clear_sky_kw = calculate_clear_sky_power(geometry_times_utc, config, cell_temp_c=clear_temp)
     night = is_night(
         clear_sky_kw,
         threshold_kw=config.night_threshold_kw,
         apparent_zenith_deg=solpos["apparent_zenith"],
     )
-    kc = _compute_kc(times_utc, config, solpos, ghi, night)
+    kc = _compute_kc(geometry_times_utc, config, solpos, weather["ghi"], night)
     clear_sky_pu = np.where(
         night.to_numpy(),
         0.0,
@@ -360,16 +426,16 @@ def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFram
     cyclical = _compute_cyclical_encodings(times_utc)
     feature_matrix = pd.DataFrame(
         {
-            "ghi_wm2": ghi.to_numpy(),
-            "dni_wm2": dni.to_numpy(),
-            "dhi_wm2": dhi.to_numpy(),
+            "ghi_wm2": weather["ghi"].to_numpy(),
+            "dni_wm2": weather["dni"].to_numpy(),
+            "dhi_wm2": weather["dhi"].to_numpy(),
             "poa_clear_wm2": poa_clear_wm2.to_numpy(),
             "clear_sky_pu": clear_sky_pu,
             "kc": kc,
-            "cloud_cover": cloud.to_numpy(),
-            "temp_air_c": temp_air.to_numpy(),
+            "cloud_cover": weather["cloud"].to_numpy(),
+            "temp_air_c": weather["temp_air"].to_numpy(),
             "temp_module_c": temp_module_c.to_numpy(),
-            "wind_ms": wind.to_numpy(),
+            "wind_ms": weather["wind"].to_numpy(),
             "solar_elevation": solpos["apparent_elevation"].to_numpy(),
             "solar_azimuth": solpos["azimuth"].to_numpy(),
             **cyclical,
@@ -388,6 +454,7 @@ def make_target(
     *,
     night_threshold_kw: float = DEFAULT_NIGHT_THRESHOLD_KW,
     apparent_zenith_deg: Optional[pd.Series] = None,
+    soiling_loss_pct: Optional[pd.Series] = None,
 ) -> pd.DataFrame:
     """Compute daytime clear-sky target ratio ``r`` and sample weights for training.
 
@@ -401,12 +468,17 @@ def make_target(
         Minimum clear-sky power threshold separating daytime training samples from night.
     apparent_zenith_deg : Optional[pd.Series], default None
         Optional apparent solar zenith angles in degrees for horizon night masking.
+    soiling_loss_pct : Optional[pd.Series], default None
+        Optional daily soiling loss percentages in ``[0.0, 100.0)`` used to normalize
+        historical measured power to a clean target ratio so ``forecast_job`` does not
+        double-count soiling.
 
     Returns
     -------
     pd.DataFrame
         Daytime-only ``float64`` DataFrame with columns ``['target_ratio', 'sample_weight']``
-        where ``target_ratio = clip(actual_power_kw / clear_sky_kw, 0.0, 1.25)`` and
+        where ``target_ratio = clip(actual_power_kw / (clear_sky_kw * cleanliness), 0.0, 1.25)``
+        (with ``cleanliness = 1.0 - soiling_loss_pct / 100.0`` when supplied, else ``1.0``) and
         ``sample_weight = clear_sky_kw ** 2`` so minimizing weighted ratio MSE equals
         power-space MSE (``ΔP^2 = clear_sky_kw^2 * (r - r_hat)^2``). Returns an empty
         ``float64`` DataFrame with the same columns when all rows are classified as night.
@@ -415,7 +487,7 @@ def make_target(
     ------
     ValueError
         If inputs contain non-numeric/boolean/non-finite values, mismatched indices,
-        or invalid ``night_threshold_kw``.
+        invalid ``night_threshold_kw``, or ``soiling_loss_pct`` outside ``[0.0, 100.0)``.
     """
     threshold_clean = _validate_finite_float(
         night_threshold_kw, "night_threshold_kw", non_negative=True
@@ -424,6 +496,7 @@ def make_target(
     actual_clean = _validate_numeric_series(
         actual_power_kw, "actual_power_kw", expected_index=clear_clean.index
     )
+    soiling_clean = _validate_soiling_loss_series(soiling_loss_pct, clear_clean.index)
     night_mask = is_night(
         clear_clean,
         threshold_kw=threshold_clean,
@@ -442,7 +515,14 @@ def make_target(
 
     actual_day = actual_clean.loc[day_mask].to_numpy(dtype="float64")
     clear_day = clear_clean.loc[day_mask].to_numpy(dtype="float64")
-    target_ratio = np.clip(actual_day / clear_day, 0.0, MAX_RATIO_CLIP)
+    if soiling_clean is None:
+        effective_clear_day = clear_day
+    else:
+        soiling_day = soiling_clean.loc[day_mask].to_numpy(dtype="float64")
+        cleanliness = 1.0 - (soiling_day / PERCENT_TO_FRACTION_DIVISOR)
+        effective_clear_day = clear_day * cleanliness
+
+    target_ratio = np.clip(actual_day / effective_clear_day, 0.0, MAX_RATIO_CLIP)
     sample_weight = clear_day ** 2
     return pd.DataFrame(
         {"target_ratio": target_ratio, "sample_weight": sample_weight},
@@ -450,6 +530,15 @@ def make_target(
     ).astype("float64")
 
 
-def extract_features(telemetry_df: pd.DataFrame, config: Optional[PlantConfig] = None) -> pd.DataFrame:
+def extract_features(
+    telemetry_df: pd.DataFrame,
+    config: Optional[PlantConfig] = None,
+    *,
+    geometry_offset: pd.Timedelta = HOURLY_LABEL_TO_CENTER,
+) -> pd.DataFrame:
     """Backward-compatible wrapper calling ``build_features`` with default Site 14 config."""
-    return build_features(telemetry_df, config if config is not None else PlantConfig())
+    return build_features(
+        telemetry_df,
+        config if config is not None else PlantConfig(),
+        geometry_offset=geometry_offset,
+    )

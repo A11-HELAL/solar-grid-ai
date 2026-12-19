@@ -9,7 +9,7 @@
 ### Locked Architectural Invariants
 - **Out-of-Band Execution**: Worker jobs run decoupled from the FastAPI request/response lifecycle, interacting with the database via idempotent batch inserts and upserts.
 - **Explicit Reference Dates**: All worker routines accept explicit `target_date: date` or `as_of_date: date` parameters. Zero usage of local machine time (`datetime.now()`).
-- **Soiling-Adjusted Forecast (Engineering Decision #6)**: In `forecast_job`, model power predictions MUST be scaled by the prevailing soiling derating:
+- **Soiling-Adjusted Forecast (Engineering Decision #6)**: Because M3 trains on clean-normalized ratios via `solar_core.features.make_target(..., soiling_loss_pct=...)`, scaling clean predictions by prevailing soiling derating in `forecast_job` avoids double-counting:
   $$P_{\text{final\_forecast}} = P_{\text{model}} \times \left(1.0 - \frac{\text{soiling\_loss\_pct}}{100.0}\right)$$
 - **Physical Guardrail Enforcement**: Every batch prediction produced by `forecast_job` must first apply soiling derating (Decision #6) and then be processed through `solar_core.validator.apply_guardrails` (H1-H5) before being committed to `predictions`.
 
@@ -29,8 +29,8 @@
 ### `forecast_job(as_of_date: date, plant_id: str = "dka_01")`
 - Loads active model from `models/ACTIVE/model.json` and `metadata.json`.
 - Fetches day-ahead weather forecasts from `weather_forecast`.
-- Evaluates clear-sky reference power via `solar_core.physics`.
-- Computes predicted power, derates for soiling loss (Decision #6) BEFORE applying hard guardrails (H1-H5), and populates `predictions`.
+- Builds midpoint-aligned features (`HOURLY_LABEL_TO_CENTER = 30 min`) via `solar_core.features.build_features` and evaluates clear-sky reference power.
+- Computes clean predicted power, derates once for prevailing `soiling_loss_pct` (Decision #6) BEFORE applying hard guardrails (H1-H5), and populates `predictions`.
 
 ---
 

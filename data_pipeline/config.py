@@ -66,6 +66,10 @@ FLAG_OK, FLAG_INTERP, FLAG_MISSING = "ok", "interpolated", "missing"
 FLAG_FAULT, FLAG_RANGE = "fault_suspect", "out_of_range"
 QUALITY_FLAGS = (FLAG_OK, FLAG_INTERP, FLAG_MISSING, FLAG_FAULT, FLAG_RANGE)
 TRAINABLE_FLAGS = (FLAG_OK, FLAG_INTERP)   # only these reach model_table.csv
+# IEC 61724-1 excludes interpolated, missing, out_of_range, and fault_suspect from PR_tc and clean baseline
+SOILING_FLAGS = (FLAG_OK,)
+# fault_suspect is excluded from normal soiling trends but retained as fault-event evidence
+FAULT_EVIDENCE_FLAGS = (FLAG_FAULT,)
 
 MAX_INTERP_GAP_H = 2     # <= 2 h interpolate, > 2 h missing
 NIGHT_ELEVATION_DEG = 5.0   # night = solar elevation below this

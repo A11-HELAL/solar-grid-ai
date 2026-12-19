@@ -163,6 +163,15 @@ def test_exactly_the_five_locked_flags_exist(hourly):
     assert set(hourly["quality_flag"].astype(str)) == set(C.QUALITY_FLAGS)
 
 
+def test_quality_flag_policies_for_training_soiling_and_fault_evidence():
+    assert C.TRAINABLE_FLAGS == ("ok", "interpolated")
+    assert C.SOILING_FLAGS == ("ok",)
+    assert C.FAULT_EVIDENCE_FLAGS == ("fault_suspect",)
+    assert set(C.SOILING_FLAGS) <= set(C.QUALITY_FLAGS)
+    assert set(C.FAULT_EVIDENCE_FLAGS) <= set(C.QUALITY_FLAGS)
+    assert not (set(C.FAULT_EVIDENCE_FLAGS) & set(C.TRAINABLE_FLAGS))
+
+
 def test_fault_suspect_sun_but_no_power_for_2h(hourly):
     for h in synth.FAULT_HOURS:
         assert hourly.loc[U(h), "quality_flag"] == "fault_suspect"

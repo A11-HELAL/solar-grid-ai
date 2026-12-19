@@ -7,7 +7,7 @@
 `data_pipeline` owns offline batch ingestion, cleaning, timezone normalization, hourly resampling, quality flag tagging, and dataset staging for Solar-Grid AI.
 
 ### Locked Architectural Invariants
-- **Fractional Timezone Resampling (Engineering Decision #4)**: Raw telemetry from Alice Springs is stamped in `Australia/Darwin` (`UTC+09:30`). The pipeline MUST subtract 9 hours and 30 minutes (`-9.5h`) FIRST to convert to true UTC, and THEN apply `.resample('1h', closed='right', label='right')`. Resampling before timezone shifting produces erroneous solar peak hours.
+- **Fractional Timezone Resampling & Midpoint Alignment (Engineering Decision #4)**: Raw telemetry from Alice Springs is stamped in `Australia/Darwin` (`UTC+09:30`). The pipeline MUST subtract 9 hours and 30 minutes (`-9.5h`) FIRST to convert to true UTC, and THEN apply `.resample('1h', closed='right', label='right')`. Resampling before timezone shifting produces erroneous solar peak hours. Both DKA hourly means and Open-Meteo hourly irradiance represent the preceding interval `(t - 1h, t]` stamped at `t`, pairing directly with `solar_core.features.HOURLY_LABEL_TO_CENTER` (`30 min` solar midpoint offset).
 - **Strict Ban on `fillna(0)` (Constitution Principle IV)**: Imputing missing daytime telemetry with zero is strictly forbidden; it artificially depresses capacity factors and biases ML loss functions.
 - **The 5 Canonical Quality Flags**:
   1. `ok`: Clean, physically verified measurement.
@@ -38,9 +38,9 @@
 - **`merge_hourly(site_hourly, weather)` / `ingest(site_csv, weather_csv)`** *(IMPLEMENTED)*: left join on a complete hourly UTC index (NaN holes kept); raises `ValueError` when the two date ranges do not overlap.
 
 ### `config.py` (IMPLEMENTED)
-- Single place for gap limit (`MAX_INTERP_GAP_H = 2`), minimum readings (`MIN_POINTS`, `MIN_POINTS_NIGHT`), the 5 locked `QUALITY_FLAGS`, fault / range thresholds, `NIGHT_ELEVATION_DEG`, `NIGHT_POA_NOISE_WM2`, split fractions. Plant ratings are NOT here: `config.plant()` returns `solar_core.config.PlantConfig`.
+- Single place for gap limit (`MAX_INTERP_GAP_H = 2`), minimum readings (`MIN_POINTS`, `MIN_POINTS_NIGHT`), the 5 locked `QUALITY_FLAGS`, explicit downstream flag policies (`TRAINABLE_FLAGS = ("ok", "interpolated")`, `SOILING_FLAGS = ("ok",)` excluding `interpolated`/`missing`/`out_of_range`/`fault_suspect` per IEC 61724-1, and `FAULT_EVIDENCE_FLAGS = ("fault_suspect",)` retained as fault-event evidence), fault / range thresholds, `NIGHT_ELEVATION_DEG`, `NIGHT_POA_NOISE_WM2`, split fractions. Plant ratings are NOT here: `config.plant()` returns `solar_core.config.PlantConfig`.
 
-### `clean.py` (Current Status: IMPLEMENTED - Sprint 1, see `tests/test_room1_pipeline.py`)
+### `clean.py` (Current Status: IMPLEMENTED - 52 Passing Tests in `tests/test_room1_pipeline.py`)
 - **`clean(merged)`** / **`clean_and_resample_hourly(raw_df, weather_df)`**: night standby clamp (-0.004 kW -> 0.0, stays `ok`), the 5 canonical flags (priority `missing > out_of_range > fault_suspect > interpolated > ok`), Faiman `temp_module_c` (finite, non-`out_of_range` rows only).
 - **Gap rule:** gaps <= 2 h are interpolated, > 2 h stay NaN. Hours flagged `out_of_range` / `fault_suspect` (and impossible weather values) are never used as interpolation anchors and never overwritten. `power_kw` is NaN on every `missing` hour (also for weather-only outages).
 - **`out_of_range`:** daytime power < 0 or > 1.2 x capacity, POA outside 0..1500 or non-finite, non-finite or impossible weather (`ghi/dni/dhi/wind >= 0`, `cloud_cover 0..100`, air temp -15..60 C).

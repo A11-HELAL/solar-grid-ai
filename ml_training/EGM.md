@@ -9,9 +9,10 @@
 ### Locked Architectural Invariants
 - **Chronological Data Partitioning (Constitution Principle V)**: Datasets MUST be split strictly chronologically into **70% Train / 15% Validation / 15% Test**. Random train/test splits or shuffling are strictly forbidden to eliminate lookahead bias and temporal leakage.
 - **Empirical Calibration Factor (0.92)**: The 0.92 calibration factor is calculated exclusively on clean, clear-sky training days ($G_{\text{poa}} / G_{\text{clearsky}} > 0.95$ under high noon conditions). It must NEVER be fitted on validation or test partitions.
-- **Clear-Sky Ratio Modeling**: Rather than predicting raw power directly, the production model (M3) predicts the bounded clear-sky ratio:
-  $$r = \text{clip}\left(\frac{P_{\text{actual}}}{P_{\text{clear\_sky}}}, 0.0, 1.25\right)$$
-  At inference time, predicted power is reconstructed as $\hat{P} = \hat{r} \times P_{\text{clear\_sky}}$.
+- **Clean Clear-Sky Ratio Modeling (Zero Soiling Double-Counting)**: Rather than predicting raw power directly, the production model (M3) predicts the clean bounded clear-sky ratio normalized by causal historical `soiling_loss_pct` (so `forecast_job` applies soiling once at inference without double-counting):
+  $$r = \text{clip}\left(\frac{P_{\text{actual}}}{P_{\text{clear\_sky}} \times (1.0 - \text{soiling\_loss\_pct} / 100.0)}, 0.0, 1.25\right)$$
+  At inference time, clean predicted power is reconstructed as $\hat{P}_{\text{clean}} = \hat{r} \times P_{\text{clear\_sky}}$ and derated once by `(1.0 - soiling_loss_pct / 100.0)`.
+- **Solar Midpoint Alignment**: Feature matrices built via `solar_core.features.build_features` default to `geometry_offset = HOURLY_LABEL_TO_CENTER` (`30 min`), aligning instantaneous solar geometry and clear-sky ceilings with right-labeled preceding-hour `(t - 1h, t]` averages.
 - **Monotone Constraints & Sample Weighting**:
   - `monotone_constraints`: `+1` for `ghi_wm2`, `dni_wm2`, and `kc`; `-1` for `cloud_cover`, `temp_air_c`, and `temp_module_c`; `0` for all remaining features (satisfies MR1, MR2, MR3).
   - `sample_weight = clear_sky_kw ** 2`: Matches power-space MSE ($\Delta P^2 = \text{clear\_sky\_kw}^2 (r - \hat{r})^2$), downweighting low-light twilight samples and zeroing night samples during loss minimization.
@@ -39,12 +40,13 @@
 ### `data_loader.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`load_training_dataset(processed_dir) -> Tuple[train_df, val_df, test_df]`**:
   - Loads processed hourly datasets from `data/processed/`.
-  - Filters out records with quality flags `fault_suspect`, `missing`, and `out_of_range`.
+  - Keeps only `TRAINABLE_FLAGS` (`ok`, `interpolated`), filtering out `fault_suspect`, `missing`, and `out_of_range`.
+  - Attaches causal historical `soiling_loss_pct` (strictly past/trailing baseline) for clean target normalization via `make_target(..., soiling_loss_pct=...)` and excludes cold-start days without an established baseline from training.
   - Splits chronologically at 70% and 85% timestamps.
 
 ### `train.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`train_xgboost_ratio_model(train_df, hyperparameters)`**:
-  - Fits XGBoost regressor predicting target $r$.
+  - Builds midpoint-aligned features via `solar_core.features.build_features` (`geometry_offset=HOURLY_LABEL_TO_CENTER`) and clean target ratios via `make_target(..., soiling_loss_pct=train_df['soiling_loss_pct'])`.
   - Enforces `monotone_constraints` and passes `sample_weight = train_df['clear_sky_kw'] ** 2`.
 
 ### `evaluate.py` (Current Status: SKELETON CONTRACT - Sprint 2)

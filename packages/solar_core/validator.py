@@ -69,19 +69,12 @@ __all__ = [
 ]
 
 
-CLEAR_SKY_HEADROOM_FACTOR: float = 1.1
-H2_NOISE_THRESHOLD_KW: float = 0.01
-S1_MIN_CLEAR_SKY_KW: float = 2.0
-S1_MAX_CLOUD_COVER_PCT: float = 20.0
-S1_MIN_PREDICTION_RATIO: float = 0.15
-
-
 class GuardrailResult(NamedTuple):
     """Immutable outcome of scalar physical guardrail validation."""
 
     final_kw: float
     guardrail_activated: bool
-    rule_hit: str | None
+    rule_hit: str
     fallback_used: bool
 
 
