@@ -11,13 +11,13 @@ The repository is structured as an **8-Room Decoupled Monolith**. The use of a g
 | Room | Directory | Architectural Responsibility | Current Status |
 | :--- | :--- | :--- | :--- |
 | **Room 1** | `data_pipeline/` | Offline ETL: DKA Site 14 & Open-Meteo ingestion, timezone shift (`-9.5h`), hourly resampling, quality flag tagging. | `ingest.py` (`26` tests), `config.py`, `clean.py`, and `pipeline.py` implemented (`52` pipeline tests passing; 3 flag policies: `TRAINABLE_FLAGS`, `SOILING_FLAGS`, `FAULT_EVIDENCE_FLAGS`). |
-| **Room 2** | `packages/solar_core/` | 100% pure deterministic physics domain engine (solar geometry, clear-sky power, features, guardrails H1-H5, soiling, simulation). Zero DB/HTTP/clock dependencies. | `config.py` (40 tests), `physics.py` (64 tests), `features.py` (55 tests), and `validator.py` (99 tests) implemented; `soiling.py` and `sim.py` walking-skeleton stubs. |
+| **Room 2** | `packages/solar_core/` | 100% pure deterministic physics domain engine (solar geometry, clear-sky power, features, guardrails H1-H5, soiling, simulation). Zero DB/HTTP/clock dependencies. | 100% IMPLEMENTED across all 6 pure modules (`config.py`: 40 tests, `physics.py`: 64 tests, `features.py`: 55 tests, `validator.py`: 99 tests, `soiling.py`: 14 tests, `sim.py`: 25 tests). |
 | **Room 3** | `ml_training/` | Offline ML training harness, chronological 70/15/15 split, model zoo (M0 Persistence, M1–M2 Baseline ML, M3 Physics-Guided Ratio XGBoost, M4 Experimental LSTM), native JSON export (`model.json`), MR1-MR8 validation. | Walking-skeleton contract stubs (Sprint 2). |
 | **Room 4** | `db/` | PostgreSQL 16 relational schema (`01_schema.sql`), time-series indexing, idempotency fixtures. | Schema, seed, Compose service, and DB tests implemented (3 static + 7 PostgreSQL integration tests). |
 | **Room 5** | `worker/` | Scheduled out-of-band operational jobs (`replay_job`, `soiling_job`, `forecast_job`). | Walking-skeleton contract stubs (Sprint 2). |
 | **Room 6** | `api/` | Read-only FastAPI service exposing 8 analytical endpoints (`docs/openapi.json`), `MOCK=1` fixture mode. | Implemented (all 8 endpoints active in mock mode across modular routers/schemas/services; 53 API, schema, and contract tests passing). |
 | **Room 7** | `ui/` | React 18 + Vite + Recharts analytical dashboard (3 views: Overview, Forecast & Health, Anomaly Deep Dive). | Scaffolded walking skeleton (Sprint 2). |
-| **Room 8** | `tests/` | Test suite: monorepo layout, repo hygiene, OpenAPI contract & API routes, immutable config, weather ingest, DB schema, physics & solstice golden tests, feature engineering, metamorphic QA gate (MR1-MR8). | 404 collected tests (397 passing locally, 7 PostgreSQL integration tests run in CI). |
+| **Room 8** | `tests/` | Test suite: monorepo layout, repo hygiene, OpenAPI contract & API routes, immutable config, weather ingest, DB schema, physics & solstice golden tests, feature engineering, metamorphic QA gate (MR1-MR8). | 443 collected tests (436 passing locally, 7 PostgreSQL integration tests run in CI). |
 
 ### Operational Directories
 - `data/raw/`: Raw telemetry files (DKASC 5-min CSV, Open-Meteo hourly weather CSV).
@@ -46,7 +46,7 @@ Codified in `plant_config.yaml` and loaded via `solar_core.config.load_plant_con
 
 ## 3. Current Implementation Status (Sprint 1-2)
 
-The monorepo currently collects **404 tests** in `pytest` (**397 passing locally** + **7 PostgreSQL integration tests** skipped when `DATABASE_URL` is unset and enforced in CI):
+The monorepo currently collects **443 tests** in `pytest` (**436 passing locally** + **7 PostgreSQL integration tests** skipped when `DATABASE_URL` is unset and enforced in CI):
 1. `packages/solar_core/config.py`: Hardened immutable `PlantConfig` dataclass (`frozen=True`) and strict physical, finiteness, non-bool, mandatory-key, and IANA timezone validation in `load_plant_config` (40 tests passing).
 2. `packages/solar_core/physics.py` & `packages/solar_core/__init__.py`: Pure solar position, transposed clear-sky POA, Faiman cell temperature (`U0 = 25.0`, `U1 = 6.84`), calibrated/derated clear-sky power (with `< night_threshold_kw` twilight clamping), `is_night`, and backward-compatibility wrappers (64 unit, MR4, solstice golden, and AST purity tests passing).
 3. `packages/solar_core/features.py` & `packages/solar_core/__init__.py`: Locked 16-column `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, `HOURLY_LABEL_TO_CENTER` (`30 min` midpoint solar geometry for preceding-hour aggregations), pure `build_features` (midpoint `temp_module_c`, night-zeroed `kc`, UTC cyclical encodings on `ts_utc`, mixed-offset ISO & alias support), `make_target` (`r` with optional clean normalization via `soiling_loss_pct` & `sample_weight = clear_sky_kw ** 2`), and `extract_features` wrapper (55 tests passing).
@@ -54,7 +54,7 @@ The monorepo currently collects **404 tests** in `pytest` (**397 passing locally
 5. `db/init/*.sql`: PostgreSQL 16 schema (`01_schema.sql`), `dka_01` seed (`02_seed.sql`), and Docker Compose service (`test_db_schema_static.py`: 3 tests passing; `test_db_schema_postgres.py`: 7 CI-enforced integration tests).
 6. `api/`: Modular FastAPI service (`main.py`, `schemas.py`, `services.py`, `mock_data.py`, `routes/*`) exposing all 8 documented OpenAPI 3.0.3 endpoints in mock mode (`test_api_routes.py`: 35, `test_schemas.py`: 8, `test_api_mock.py`: 7, `test_contract.py`: 3 — 53 tests passing).
 7. `tests/test_layout.py` & `tests/test_repo_hygiene.py`: Monorepo 8-room layout check (3 tests passing) and repo hygiene checks enforcing zero UTF-8 BOMs, zero illegal control bytes, and complete `solar_core` dependencies (2 tests passing).
-8. Remaining modules (`soiling.py`, `sim.py`, `ml_training/*.py`, `worker/jobs.py`) are strictly typed walking-skeleton contract stubs raising `NotImplementedError`, scheduled for Sprint 2 implementation; `packages/solar_core/validator.py` is implemented (H1-H5, S1, drift summary; 99 tests passing).
+8. `packages/solar_core/validator.py`, `packages/solar_core/soiling.py`, `packages/solar_core/sim.py`: All remaining Room 2 core modules are now implemented (`validator.py`: 99 tests, H1-H5/S1/drift summary; `soiling.py`: 14 tests, IEC 61724-1 `PR_tc` & causal relative-floor tracker with MR7/MR8; `sim.py`: 25 tests, deterministic synthetic telemetry/soiling/rain/fault simulator). Remaining Sprint 2 stubs sit in Rooms 3 & 5 (`ml_training/*.py`, `worker/jobs.py`).
 
 ---
 

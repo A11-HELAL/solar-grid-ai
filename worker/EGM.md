@@ -22,15 +22,16 @@
 - Enables demonstration and regression testing without physical hardware connectivity.
 
 ### `soiling_job(target_date: date, plant_id: str = "dka_01")`
-- Evaluates the preceding day's hourly telemetry through `solar_core.soiling.compute_daily_pr_tc`.
-- Computes temperature-corrected performance ratio ($\text{PR}_{\text{tc}}$), updates 7-day rolling median ($\text{PR}_{\text{smooth}}$) against the 14-day clean baseline (`ref_pr`), and evaluates soiling rate (%/day) and status (`OK`, `WATCH`, `CLEAN`).
-- Persists results to `plant_health_daily` and raises alerts in `alerts` if soiling loss exceeds thresholds.
+- Evaluates a **60-day hourly telemetry history window** ending on `target_date` through `solar_core.soiling.analyze_plant_soiling`.
+- Computes daily $\text{PR}_{\text{tc}}$, calendar 7-day rolling median ($\text{PR}_{\text{smooth}}$), relative-floored 14-day baseline (`ref_pr`), causal 2-valid-day rain recovery events, and electrical fault drops (`fault_suspect`).
+- **Cold Start Skip Rule**: If the plant has fewer than 14 valid baseline days (`is_baseline_ready == False`), skips inserting synthetic/placeholder rows into `plant_health_daily` rather than emitting fake `0.0% / OK` rows.
+- When `is_baseline_ready == True`, upserts daily metrics to `plant_health_daily` and raises `fault`/`soiling` alerts in `alerts` when thresholds trigger.
 
 ### `forecast_job(as_of_date: date, plant_id: str = "dka_01")`
 - Loads active model from `models/ACTIVE/model.json` and `metadata.json`.
 - Fetches day-ahead weather forecasts from `weather_forecast`.
 - Builds midpoint-aligned features (`HOURLY_LABEL_TO_CENTER = 30 min`) via `solar_core.features.build_features` and evaluates clear-sky reference power.
-- Computes clean predicted power, derates once for prevailing `soiling_loss_pct` (Decision #6) BEFORE applying hard guardrails (H1-H5), and populates `predictions`.
+- Computes clean predicted power, derates once for prevailing `soiling_loss_pct` from `plant_health_daily` (Decision #6; during Cold Start when no ready `plant_health_daily` baseline exists, uses `soiling_loss_pct = 0.0` and records `validation_flags = 'soiling_unavailable'`) BEFORE applying hard guardrails (H1-H5), and populates `predictions`.
 
 ---
 
