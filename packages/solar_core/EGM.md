@@ -32,7 +32,7 @@
   - Raises `FileNotFoundError` or descriptive `ValueError`.
 
 ### `__init__.py` (Current Status: IMPLEMENTED)
-- **`__all__`**: Exports `CORE_VERSION` (`"1.1.0"`), `__version__`, `PlantConfig`, `load_plant_config`, `calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, `is_night`, `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, `build_features`, `make_target`, and `extract_features`.
+- **`__all__`**: Exports `CORE_VERSION` (`"1.1.0"`), `__version__`, `PlantConfig`, `load_plant_config`, `calculate_solar_position`, `calculate_clear_sky_poa`, `calculate_faiman_cell_temperature`, `calculate_clear_sky_power`, `is_night`, `FEATURE_COLUMNS`, `MONOTONE_CONSTRAINTS`, `build_features`, `make_target`, `extract_features`, `RULE_NONE`, `RULE_H1_NAN_OR_INF`, `RULE_H2_NIGHT_ZERO`, `RULE_H3_NEGATIVE_CLIP`, `RULE_H4_CLEAR_SKY_CAP`, `RULE_H5_CAPACITY_CAP`, `RULE_S1_LOW_CLEAR_DAY_WARN`, `NIGHT_NOISE_THRESHOLD_KW`, `CLEAR_SKY_ENHANCEMENT_FACTOR`, `S1_MIN_CLEAR_SKY_PU`, `S1_MAX_CLOUD_COVER_PCT`, `S1_MIN_RATIO_OF_CLEAR_SKY`, `DRIFT_WARNING_RATE`, `DRIFT_CRITICAL_RATE`, `GuardrailResult`, `apply_guardrails`, `validate_forecast_series`, and `summarize_guardrail_health`.
 
 ### `physics.py` (Current Status: IMPLEMENTED - 64 Passing Tests)
 - **`calculate_solar_position(times, config) -> pd.DataFrame`**: Pure UTC-normalized solar position (`apparent_zenith`, `zenith`, `apparent_elevation`, `elevation`, `azimuth`) via `pvlib.solarposition.get_solarposition`. Rejects non-`DatetimeIndex`, empty, `NaT`, or timezone-naive `times` with `ValueError`.
@@ -46,21 +46,25 @@
 
 ### `features.py` (Current Status: IMPLEMENTED - 39 Passing Tests)
 - **`FEATURE_COLUMNS`** (locked 16-column order per `docs/SG_Master_Spec.md` Section 5.أ):
-  `("ghi_wm2", "dni_wm2", "dhi_wm2", "poa_clear_wm2", "clear_sky_kw", "kc", "cloud_cover", "temp_air_c", "temp_module_c", "wind_ms", "solar_elevation", "solar_azimuth", "hour_sin", "hour_cos", "doy_sin", "doy_cos")`
-  (Zero day-ahead lag or measured sensor leakage; `temp_module_c` is derived via Faiman on transposed forecast irradiance).
+  `("ghi_wm2", "dni_wm2", "dhi_wm2", "poa_clear_wm2", "clear_sky_pu", "kc", "cloud_cover", "temp_air_c", "temp_module_c", "wind_ms", "solar_elevation", "solar_azimuth", "hour_sin", "hour_cos", "doy_sin", "doy_cos")`
+  (Scale-invariant `clear_sky_pu = clear_sky_kw / capacity_kwp` with `0.0` at night for MR6 multi-plant scaling; zero day-ahead lag or measured sensor leakage; `temp_module_c` is derived via Faiman on transposed forecast irradiance).
 - **`MONOTONE_CONSTRAINTS`**: `(1, 1, 0, 0, 0, 1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0)` aligned 1-to-1 with `FEATURE_COLUMNS`.
-- **`build_features(weather_df, config) -> pd.DataFrame`**: Pure builder supporting `ts_utc` columns (including mixed-offset ISO strings) and tz-aware `DatetimeIndex`, Open-Meteo and short weather aliases (`cloud_cover_pct`/`cloud_cover`, `temp_ambient_c`/`temp_air_c`, `wind_speed_ms`/`wind_ms`/`wind_speed_10m`), strict numeric/bounds validation (rejecting `bool`, `timedelta64`, `datetime64`, `NaN`/`Inf`), night/low-GHI guarded `kc` clipped to `[0.0, 1.2]`, and UTC fractional-hour / `day_of_year` cyclical encodings.
-- **`make_target(actual_power_kw, clear_sky_kw, *, night_threshold_kw=0.1, apparent_zenith_deg=None) -> pd.DataFrame`**: Filters daytime hours (`~is_night`), computes `target_ratio = clip(actual_power_kw / clear_sky_kw, 0.0, 1.1)` and `sample_weight = clear_sky_kw`, and returns an empty `float64` DataFrame on all-night inputs.
+- **`build_features(weather_df, config) -> pd.DataFrame`**: Pure builder supporting `ts_utc` columns (including mixed-offset ISO strings) and tz-aware `DatetimeIndex`, Open-Meteo and short weather aliases (`cloud_cover_pct`/`cloud_cover`, `temp_ambient_c`/`temp_air_c`, `wind_speed_ms`/`wind_ms`/`wind_speed_10m`), strict numeric/bounds validation (rejecting `bool`, `timedelta64`, `datetime64`, `NaN`/`Inf`, and non-positive/non-finite `config.capacity_kwp`), night/low-GHI guarded `kc` clipped to `[0.0, 1.2]`, `clear_sky_pu`, and UTC fractional-hour / `day_of_year` cyclical encodings.
+- **`make_target(actual_power_kw, clear_sky_kw, *, night_threshold_kw=0.1, apparent_zenith_deg=None) -> pd.DataFrame`**: Filters daytime hours (`~is_night`), computes `target_ratio = clip(actual_power_kw / clear_sky_kw, 0.0, 1.25)` and `sample_weight = clear_sky_kw ** 2` (exact power-space MSE equivalence: $\Delta P^2 = \text{clear\_sky\_kw}^2 (r - \hat{r})^2$), and returns an empty `float64` DataFrame on all-night inputs.
 - **`extract_features(telemetry_df, config=None) -> pd.DataFrame`**: Backward-compatible wrapper calling `build_features` (defaulting to `PlantConfig()`).
 
-### `validator.py` (Current Status: SKELETON CONTRACT - Sprint 2)
-- **`apply_guardrails(...) -> GuardrailResult`**: Hard physical filters protecting grid consumers:
-  - **H1 (Finite Check)**: NaN/Inf $\to$ trigger fallback (`rule_hit = 'H1_NAN_OR_INF'`).
-  - **H2 (Night Zeroing)**: If `is_night == True` and prediction $> 0.0 \to$ clamp to $0.0$ (`rule_hit = 'H2_NIGHT_ZERO'`).
-  - **H3 (Non-Negativity)**: If prediction $< 0.0 \to$ clamp to $0.0$ (`rule_hit = 'H3_NEGATIVE_CLIP'`).
-  - **H4 (Clear-Sky Ceiling)**: If prediction $> 1.1 \times P_{\text{clear\_sky}} \to$ clamp to $1.1 \times P_{\text{clear\_sky}}$ (`rule_hit = 'H4_CLEAR_SKY_CAP'`).
-  - **H5 (Capacity Ceiling)**: If prediction $> 5.0\text{ kW} \to$ clamp to $5.0\text{ kW}$ (`rule_hit = 'H5_CAPACITY_CAP'`).
-  - **Soft Suspicion Alert S1**: Daytime $P_{\text{clear\_sky}} \ge 2.0\text{ kW}$, cloud cover $< 20\%$, and $P_{\text{pred}} < 0.15 \times P_{\text{clear\_sky}} \to$ flag `'S1_LOW_CLEAR_DAY_WARN'`.
+### `validator.py` (Current Status: IMPLEMENTED - 99 Passing Tests)
+- **Exported Constants**: `RULE_NONE = "NONE"`, `RULE_H1_NAN_OR_INF = "H1_NAN_OR_INF"`, `RULE_H2_NIGHT_ZERO = "H2_NIGHT_ZERO"`, `RULE_H3_NEGATIVE_CLIP = "H3_NEGATIVE_CLIP"`, `RULE_H4_CLEAR_SKY_CAP = "H4_CLEAR_SKY_CAP"`, `RULE_H5_CAPACITY_CAP = "H5_CAPACITY_CAP"`, `RULE_S1_LOW_CLEAR_DAY_WARN = "S1_LOW_CLEAR_DAY_WARN"`, `NIGHT_NOISE_THRESHOLD_KW = 0.01`, `CLEAR_SKY_ENHANCEMENT_FACTOR = 1.25`, `S1_MIN_CLEAR_SKY_PU = 0.35`, `S1_MAX_CLOUD_COVER_PCT = 20.0`, `S1_MIN_RATIO_OF_CLEAR_SKY = 0.15`, `DRIFT_WARNING_RATE = 0.05`, `DRIFT_CRITICAL_RATE = 0.15`.
+- **`GuardrailResult(NamedTuple)`**: `(final_kw: float, guardrail_activated: bool, rule_hit: str, fallback_used: bool)`.
+- **`apply_guardrails(raw_model_kw, clear_sky_kw, is_night, inverter_max_kw, capacity_kwp, *, cloud_cover=None, fallback_kw=0.0) -> GuardrailResult`**: Enforces hard physical filters in strict priority order:
+  - **H1 (`H1_NAN_OR_INF`)**: Non-finite `raw_model_kw` (`NaN`/`+Inf`/`-Inf`) $\to$ `fallback_used=True`, `guardrail_activated=True`, `final_kw = 0.0` at night or `min(fallback_kw, inverter_max_kw, capacity_kwp, 1.25 * clear_sky_kw)` (clamped `>= 0.0`) in daytime; returns immediately.
+  - **H2 (`H2_NIGHT_ZERO`)**: `is_night == True` $\to$ `final_kw = 0.0`; sets `guardrail_activated=True` and `rule_hit="H2_NIGHT_ZERO"` if `|raw_model_kw| > 0.01 kW`, else `guardrail_activated=False`, `rule_hit="NONE"`.
+  - **H3 (`H3_NEGATIVE_CLIP`)**: Daytime `raw_model_kw < 0.0` $\to$ `final_kw = 0.0`, `guardrail_activated=True`, `rule_hit="H3_NEGATIVE_CLIP"`.
+  - **H4 (`H4_CLEAR_SKY_CAP`) & H5 (`H5_CAPACITY_CAP`)**: Applies `1.25 * clear_sky_kw` ceiling (`H4`) then `min(inverter_max_kw, capacity_kwp)` hardware ceiling (`H5`, governing on overlap).
+  - **Soft Suspicion Alert S1 (`S1_LOW_CLEAR_DAY_WARN`)**: Only when `not guardrail_activated` and `cloud_cover is not None`: if `clear_sky_kw / capacity_kwp >= 0.35`, `cloud_cover < 20.0`, and `final_kw < 0.15 * clear_sky_kw` $\to$ tags `rule_hit="S1_LOW_CLEAR_DAY_WARN"` without mutating `final_kw` or `guardrail_activated`.
+  - Rejects booleans-as-floats, non-bool `is_night`, negative/non-finite `clear_sky_kw` or `fallback_kw`, non-positive/non-finite ceilings, and `cloud_cover` outside `[0.0, 100.0]` with `ValueError`.
+- **`validate_forecast_series(raw_model_kw, clear_sky_kw, is_night, config, *, cloud_cover=None, fallback_kw=0.0) -> pd.DataFrame`**: Vectorized batch validation preserving `raw_model_kw.index` and returning `["final_kw", "guardrail_activated", "rule_hit", "fallback_used"]`. Raises `TypeError` for non-`PlantConfig` or `ValueError` for invalid/misaligned series.
+- **`summarize_guardrail_health(validation_df, is_night) -> dict[str, Any]`**: Evaluates daytime rows (`~is_night`) returning `daytime_hours`, `activated_hours`, `activation_rate` (`0.0` when `daytime_hours == 0`), `per_rule_counts` (`H1`–`H5` and `S1`), and `drift_status` (`"CRITICAL"` if `> 0.15`, `"WARNING"` if `> 0.05`, else `"OK"`).
 
 ### `soiling.py` (Current Status: SKELETON CONTRACT - Sprint 2)
 - **`compute_daily_pr_tc(hourly_df, inverter_ceiling_kw=4.95, min_poa_wm2=500.0)`**:

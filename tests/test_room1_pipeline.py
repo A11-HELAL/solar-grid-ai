@@ -249,7 +249,7 @@ def test_model_table_feeds_solar_core_build_features_and_make_target(model):
     from solar_core import PlantConfig, build_features, make_target
     feats = build_features(model, PlantConfig())
     assert np.isfinite(feats.to_numpy()).all()
-    target = make_target(model["power_kw"], feats["clear_sky_kw"])
+    target = make_target(model["power_kw"], feats["clear_sky_pu"] * PlantConfig().capacity_kwp)
     assert np.isfinite(target.to_numpy()).all() and len(target) > 0
 
 

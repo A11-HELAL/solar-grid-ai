@@ -27,7 +27,7 @@ FEATURE_COLUMNS: tuple[str, ...] = (
     "dni_wm2",
     "dhi_wm2",
     "poa_clear_wm2",
-    "clear_sky_kw",
+    "clear_sky_pu",
     "kc",
     "cloud_cover",
     "temp_air_c",
@@ -60,7 +60,7 @@ MONOTONE_CONSTRAINTS: tuple[int, ...] = (
     0,
 )
 
-MAX_RATIO_CLIP: float = 1.1
+MAX_RATIO_CLIP: float = 1.25
 MAX_KC_CLIP: float = 1.2
 MIN_CLEAR_SKY_GHI_WM2: float = 10.0
 MIN_CLOUD_COVER_PCT: float = 0.0
@@ -321,6 +321,7 @@ def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFram
         raise TypeError(f"weather_df must be a pandas DataFrame, got {type(weather_df).__name__}")
     if not isinstance(config, PlantConfig):
         raise TypeError(f"config must be a PlantConfig, got {type(config).__name__}")
+    _validate_finite_float(config.capacity_kwp, "config.capacity_kwp", strictly_positive=True)
     if weather_df.empty:
         raise ValueError("weather_df must not be empty")
 
@@ -350,6 +351,11 @@ def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFram
         apparent_zenith_deg=solpos["apparent_zenith"],
     )
     kc = _compute_kc(times_utc, config, solpos, ghi, night)
+    clear_sky_pu = np.where(
+        night.to_numpy(),
+        0.0,
+        np.clip(clear_sky_kw.to_numpy() / config.capacity_kwp, 0.0, None),
+    )
 
     cyclical = _compute_cyclical_encodings(times_utc)
     feature_matrix = pd.DataFrame(
@@ -358,7 +364,7 @@ def build_features(weather_df: pd.DataFrame, config: PlantConfig) -> pd.DataFram
             "dni_wm2": dni.to_numpy(),
             "dhi_wm2": dhi.to_numpy(),
             "poa_clear_wm2": poa_clear_wm2.to_numpy(),
-            "clear_sky_kw": clear_sky_kw.to_numpy(),
+            "clear_sky_pu": clear_sky_pu,
             "kc": kc,
             "cloud_cover": cloud.to_numpy(),
             "temp_air_c": temp_air.to_numpy(),
@@ -400,9 +406,10 @@ def make_target(
     -------
     pd.DataFrame
         Daytime-only ``float64`` DataFrame with columns ``['target_ratio', 'sample_weight']``
-        where ``target_ratio = clip(actual_power_kw / clear_sky_kw, 0.0, 1.1)`` and
-        ``sample_weight = clear_sky_kw``. Returns an empty ``float64`` DataFrame with
-        the same columns when all rows are classified as night.
+        where ``target_ratio = clip(actual_power_kw / clear_sky_kw, 0.0, 1.25)`` and
+        ``sample_weight = clear_sky_kw ** 2`` so minimizing weighted ratio MSE equals
+        power-space MSE (``ΔP^2 = clear_sky_kw^2 * (r - r_hat)^2``). Returns an empty
+        ``float64`` DataFrame with the same columns when all rows are classified as night.
 
     Raises
     ------
@@ -436,8 +443,9 @@ def make_target(
     actual_day = actual_clean.loc[day_mask].to_numpy(dtype="float64")
     clear_day = clear_clean.loc[day_mask].to_numpy(dtype="float64")
     target_ratio = np.clip(actual_day / clear_day, 0.0, MAX_RATIO_CLIP)
+    sample_weight = clear_day ** 2
     return pd.DataFrame(
-        {"target_ratio": target_ratio, "sample_weight": clear_day},
+        {"target_ratio": target_ratio, "sample_weight": sample_weight},
         index=clear_clean.index[day_mask],
     ).astype("float64")
 

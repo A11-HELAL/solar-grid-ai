@@ -19,6 +19,8 @@ from solar_core.features import (
     make_target,
 )
 from solar_core.physics import (
+    calculate_clear_sky_poa,
+    calculate_clear_sky_power,
     calculate_faiman_cell_temperature,
     calculate_solar_position,
 )
@@ -65,7 +67,7 @@ def test_locked_feature_columns_monotone_constraints_and_exports() -> None:
         "dni_wm2",
         "dhi_wm2",
         "poa_clear_wm2",
-        "clear_sky_kw",
+        "clear_sky_pu",
         "kc",
         "cloud_cover",
         "temp_air_c",
@@ -127,6 +129,18 @@ def test_build_features_matches_physics_faiman_and_does_not_mutate_input(
         pd.Series(weather["wind_speed_ms"].to_numpy(), index=features.index),
     )
     np.testing.assert_allclose(features["temp_module_c"].to_numpy(), faiman_expected.to_numpy(), rtol=1e-12)
+
+    clear_poa = calculate_clear_sky_poa(features.index, site14_config)
+    clear_temp = calculate_faiman_cell_temperature(
+        clear_poa,
+        pd.Series(weather["temp_ambient_c"].to_numpy(), index=features.index),
+        pd.Series(weather["wind_speed_ms"].to_numpy(), index=features.index),
+    )
+    expected_clear_pu = calculate_clear_sky_power(
+        features.index, site14_config, cell_temp_c=clear_temp
+    ).to_numpy() / site14_config.capacity_kwp
+    np.testing.assert_allclose(features["clear_sky_pu"].to_numpy(), expected_clear_pu, rtol=1e-12)
+    assert features["clear_sky_pu"].iloc[2] == 0.0
 
     # Appending a future row must not alter earlier rows (no lookahead/lag leakage).
     future_row = weather.iloc[[-1]].assign(ts_utc=pd.Timestamp("2025-06-01 16:00:00", tz="UTC"))
@@ -268,21 +282,22 @@ def test_cyclical_encodings_unit_circle_and_quarter_day_values(
 # ---------------------------------------------------------------------------
 
 
-def test_make_target_filters_night_clips_ratio_and_weights_by_clear_sky() -> None:
-    """Filter night rows, clip ratio r to [0.0, 1.1], and set sample_weight == clear_sky_kw."""
-    idx = pd.date_range("2025-06-01 01:00", periods=5, freq="1h", tz="UTC")
-    clear_sky = pd.Series([0.0, 0.05, 2.0, 4.0, 3.0], index=idx)
-    actual = pd.Series([0.2, 0.01, -0.3, 3.6, 4.5], index=idx)
-    zenith = pd.Series([110.0, 88.0, 90.0, 50.0, 55.0], index=idx)
+def test_make_target_filters_night_clips_ratio_and_weights_by_clear_sky_squared() -> None:
+    """Filter night rows, clip ratio r to [0.0, 1.25], and set sample_weight == clear_sky_kw ** 2."""
+    idx = pd.date_range("2025-06-01 01:00", periods=6, freq="1h", tz="UTC")
+    clear_sky = pd.Series([0.0, 0.05, 2.0, 4.0, 3.0, 3.0], index=idx)
+    actual = pd.Series([0.2, 0.01, -0.3, 3.6, 3.45, 4.5], index=idx)
+    zenith = pd.Series([110.0, 88.0, 90.0, 50.0, 55.0, 60.0], index=idx)
 
     # Row 0: clear=0 (<0.1), Row 1: clear=0.05 (<0.1), Row 2: zenith=90.0 -> excluded.
+    # Row 4: 3.45 / 3.0 = 1.15 passes unclipped; Row 5: 4.5 / 3.0 = 1.5 clips to 1.25.
     target_df = make_target(actual, clear_sky, apparent_zenith_deg=zenith)
 
     assert list(target_df.columns) == ["target_ratio", "sample_weight"]
     assert all(dtype == np.float64 for dtype in target_df.dtypes)
     assert target_df.index.equals(idx[3:])
-    np.testing.assert_allclose(target_df["target_ratio"].to_numpy(), [0.9, 1.1], rtol=1e-12)
-    np.testing.assert_allclose(target_df["sample_weight"].to_numpy(), [4.0, 3.0], rtol=1e-12)
+    np.testing.assert_allclose(target_df["target_ratio"].to_numpy(), [0.9, 1.15, 1.25], rtol=1e-12)
+    np.testing.assert_allclose(target_df["sample_weight"].to_numpy(), [16.0, 9.0, 9.0], rtol=1e-12)
 
     # Without zenith override, negative actual power at row 2 clips to 0.0.
     target_no_zenith = make_target(actual, clear_sky)
@@ -428,8 +443,29 @@ def test_extract_features_backward_compatibility_and_custom_config(
     default_features = extract_features(weather)
     doubled_features = extract_features(weather, config=doubled_cfg)
     np.testing.assert_allclose(
-        doubled_features["clear_sky_kw"].to_numpy(),
-        2.0 * default_features["clear_sky_kw"].to_numpy(),
+        doubled_features["clear_sky_pu"].to_numpy(),
+        default_features["clear_sky_pu"].to_numpy(),
+        rtol=1e-12,
+    )
+
+    # Verify MR6 scale invariance holds at inverter-clipped summer solstice peak too.
+    solstice_weather = pd.DataFrame(
+        {
+            "ts_utc": pd.DatetimeIndex(["2026-12-21 03:00:00+00:00"]),
+            "ghi_wm2": [1050.0],
+            "dni_wm2": [920.0],
+            "dhi_wm2": [130.0],
+            "temp_ambient_c": [0.0],
+            "wind_speed_ms": [10.0],
+            "cloud_cover_pct": [5.0],
+        }
+    )
+    solstice_default = extract_features(solstice_weather)
+    solstice_doubled = extract_features(solstice_weather, config=doubled_cfg)
+    assert solstice_default["clear_sky_pu"].iloc[0] == pytest.approx(5.0 / 5.4, rel=1e-12)
+    np.testing.assert_allclose(
+        solstice_doubled["clear_sky_pu"].to_numpy(),
+        solstice_default["clear_sky_pu"].to_numpy(),
         rtol=1e-12,
     )
 
