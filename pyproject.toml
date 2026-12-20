@@ -32,4 +32,4 @@ solar_core = "packages/solar_core"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "packages/solar_core"]
+pythonpath = [".", "packages"]

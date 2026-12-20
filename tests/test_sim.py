@@ -11,7 +11,6 @@ import pandas as pd
 import pytest
 
 import solar_core
-from solar_core.config import PlantConfig
 from solar_core.sim import (
     SOILING_RATE_ALICE_SPRINGS,
     SOILING_RATE_CLEAN,

@@ -60,6 +60,78 @@ def test_plant_config_immutability() -> None:
         config.plant_id = "other_plant"  # type: ignore[misc]
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "msg_fragment"),
+    [
+        ({"capacity_kwp": -5.4}, "capacity_kwp must be greater than inverter_ac_cap_kw"),
+        ({"capacity_kwp": 5.0, "inverter_ac_cap_kw": 5.0}, "capacity_kwp must be greater than inverter_ac_cap_kw"),
+        ({"capacity_kwp": 4.8, "inverter_ac_cap_kw": 5.0}, "capacity_kwp must be greater than inverter_ac_cap_kw"),
+        ({"inverter_ac_cap_kw": 0.0}, "inverter_ac_cap_kw must be positive"),
+        ({"gamma_per_c": 0.004}, "gamma_per_c must be negative"),
+        ({"gamma_per_c": 0.0}, "gamma_per_c must be negative"),
+        ({"tz": "Mars/Phobos"}, "Invalid IANA timezone"),
+        ({"tz": "   "}, "tz must be a non-empty string"),
+        ({"plant_id": ""}, "plant_id must be a non-empty string"),
+        ({"plant_id": "   "}, "plant_id must be a non-empty string"),
+        ({"plant_id": 123}, "plant_id must be a non-empty string"),
+        ({"calibration_factor": 1.6}, "calibration_factor must be within"),
+        ({"night_threshold_kw": -0.1}, "night_threshold_kw must be positive"),
+    ],
+    ids=[
+        "negative_capacity_kwp",
+        "equal_inverter_capacity",
+        "inverter_exceeds_capacity",
+        "zero_inverter",
+        "positive_gamma",
+        "zero_gamma",
+        "invalid_iana_tz",
+        "blank_tz",
+        "empty_plant_id",
+        "blank_plant_id",
+        "non_str_plant_id",
+        "high_calibration_factor",
+        "negative_night_threshold",
+    ],
+)
+def test_direct_plant_config_rejects_invalid_bounds_and_identifiers(
+    kwargs: dict[str, object],
+    msg_fragment: str,
+) -> None:
+    """Direct PlantConfig(...) construction enforces all domain invariants and identifiers."""
+    with pytest.raises(ValueError, match=msg_fragment):
+        PlantConfig(**kwargs)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "lat",
+        "lon",
+        "elevation_m",
+        "capacity_kwp",
+        "inverter_ac_cap_kw",
+        "tilt_deg",
+        "azimuth_deg",
+        "gamma_per_c",
+        "ref_temp_c",
+        "calibration_factor",
+        "night_threshold_kw",
+    ],
+)
+@pytest.mark.parametrize(
+    "bad_value",
+    [float("nan"), float("inf"), float("-inf"), True, "1.0"],
+    ids=["nan", "pos_inf", "neg_inf", "bool", "str"],
+)
+def test_direct_plant_config_rejects_nonfinite_and_bool_numeric_fields(
+    field_name: str,
+    bad_value: object,
+) -> None:
+    """Every numeric PlantConfig field must reject NaN, Inf, booleans, and strings."""
+    with pytest.raises(ValueError):
+        PlantConfig(**{field_name: bad_value})  # type: ignore[arg-type]
+
+
 def test_load_plant_config_valid(tmp_path: Path) -> None:
     """Verify valid YAML file is parsed into a PlantConfig instance."""
     yaml_file = tmp_path / "valid_config.yaml"

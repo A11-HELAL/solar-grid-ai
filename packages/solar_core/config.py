@@ -10,6 +10,21 @@ import yaml
 __all__ = ["PlantConfig", "load_plant_config"]
 
 
+_NUMERIC_CONFIG_FIELDS: tuple[str, ...] = (
+    "lat",
+    "lon",
+    "elevation_m",
+    "capacity_kwp",
+    "inverter_ac_cap_kw",
+    "tilt_deg",
+    "azimuth_deg",
+    "gamma_per_c",
+    "ref_temp_c",
+    "calibration_factor",
+    "night_threshold_kw",
+)
+
+
 @dataclass(frozen=True, slots=True)
 class PlantConfig:
     """Immutable plant configuration for DKASC Site 14 (dka_01)."""
@@ -27,6 +42,10 @@ class PlantConfig:
     ref_temp_c: float = 25.0
     calibration_factor: float = 0.92
     night_threshold_kw: float = 0.1
+
+    def __post_init__(self) -> None:
+        """Enforce type, finiteness, timezone, and physical bounds on direct construction."""
+        _validate_plant_bounds(self)
 
 
 def _load_yaml_mapping(file_path: Path) -> dict[str, Any]:
@@ -77,8 +96,25 @@ def _validate_timezone(tz: str) -> None:
         raise ValueError(f"Invalid IANA timezone '{tz}': {exc}") from exc
 
 
-def _validate_plant_bounds(config: PlantConfig) -> None:
-    """Enforce physical, geographic, and operational invariants on PlantConfig."""
+def _require_valid_str_field(value: object, name: str) -> str:
+    """Validate that a PlantConfig string field is a non-blank str."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string, got {value!r}")
+    return value
+
+
+def _require_valid_numeric_field(value: object, name: str) -> float:
+    """Validate that a PlantConfig numeric field is a finite non-boolean int or float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be numeric, got {type(value).__name__}")
+    numeric = float(value)
+    if not math.isfinite(numeric):
+        raise ValueError(f"{name} must be finite, got {numeric}")
+    return numeric
+
+
+def _validate_location_bounds(config: PlantConfig) -> None:
+    """Validate WGS84 coordinates, elevation, and IANA timezone invariants."""
     if not (-90.0 <= config.lat <= 90.0):
         raise ValueError(f"lat must be within [-90.0, 90.0], got {config.lat}")
     if not (-180.0 <= config.lon <= 180.0):
@@ -86,6 +122,16 @@ def _validate_plant_bounds(config: PlantConfig) -> None:
     if config.elevation_m < -500.0:
         raise ValueError(f"elevation_m must be >= -500.0, got {config.elevation_m}")
     _validate_timezone(config.tz)
+
+
+def _validate_plant_bounds(config: PlantConfig) -> None:
+    """Enforce types, finiteness, and physical, geographic, and operational invariants on PlantConfig."""
+    _require_valid_str_field(config.plant_id, "plant_id")
+    _require_valid_str_field(config.tz, "tz")
+    for field_name in _NUMERIC_CONFIG_FIELDS:
+        _require_valid_numeric_field(getattr(config, field_name), field_name)
+
+    _validate_location_bounds(config)
 
     if config.inverter_ac_cap_kw <= 0.0:
         raise ValueError(f"inverter_ac_cap_kw must be positive, got {config.inverter_ac_cap_kw}")
@@ -126,7 +172,7 @@ def load_plant_config(path: Union[str, Path]) -> PlantConfig:
     if not location_data or not isinstance(location_data, dict):
         raise ValueError(f"Missing required 'location' mapping in plant section of {file_path}")
 
-    config = PlantConfig(
+    return PlantConfig(
         plant_id=_require_non_blank_str(plant_data, "id", "plant", file_path),
         lat=_require_finite_float(location_data, "lat", "plant.location", file_path),
         lon=_require_finite_float(location_data, "lon", "plant.location", file_path),
@@ -145,5 +191,3 @@ def load_plant_config(path: Union[str, Path]) -> PlantConfig:
             physics_data, "night_threshold_kw", "physics", file_path
         ),
     )
-    _validate_plant_bounds(config)
-    return config

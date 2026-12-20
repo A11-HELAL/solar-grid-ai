@@ -73,27 +73,29 @@ All data ingestion, cleaning, transformation, and feature extraction routines MU
 
 ### V. ML Clear-Sky Modeling, Portable Serialization & Strict Validation (H1–H5, MR1–MR8)
 Machine learning pipelines in `ml_training/` and serving routines in `worker/` and `packages/solar_core/` MUST adhere to physics-guided modeling, secure serialization, and dual-layer validation gates:
-1. **Clear-Sky Ratio Modeling**: ML models MUST predict the bounded clear-sky ratio rather than raw power:
-   $$r = \text{clip}\left(\frac{P_{\text{actual}}}{\text{clear\_sky\_kw}}, 0.0, 1.1\right)$$
-   Inference power is reconstructed as $P_{\text{pred}} = \hat{r} \times P_{\text{clear\_sky}}$. During XGBoost training, `sample_weight = clear_sky_kw` MUST be supplied to eliminate nighttime bias, and monotone constraints (+1 irradiance, -1 cloud cover, -1 temperature) MUST be enforced.
+1. **Clear-Sky Ratio Modeling**: ML models MUST predict the bounded clean clear-sky ratio normalized by causal historical `soiling_loss_pct` rather than raw power:
+   $$r = \text{clip}\left(\frac{P_{\text{actual}}}{\text{clear\_sky\_kw} \times (1.0 - \text{soiling\_loss\_pct} / 100.0)}, 0.0, 1.25\right)$$
+   Inference power is reconstructed as $P_{\text{pred}} = \hat{r} \times P_{\text{clear\_sky}}$. During XGBoost training, `sample_weight = clear_sky_kw ** 2` MUST be supplied for power-space MSE equivalence without nighttime bias, and monotone constraints (+1 irradiance, -1 cloud cover, -1 temperature) MUST be enforced.
 2. **Portable Model Serialization**: Exporting models using Python `pickle` (`.pkl`) is STRICTLY FORBIDDEN. Trained models MUST be saved and loaded exclusively as portable JSON artifacts: `model.json` (weights and tree definitions) and `metadata.json` (feature names, ordering, hyperparameters, training git commit hash, and validation metrics).
 3. **Hard Guardrails (H1–H5)**: Every model prediction emitted by `validator.py` MUST strictly pass through the 5 hard guardrails:
    - **H1 (Finite Output)**: If predicted value is NaN or Inf, trigger fallback (`fallback_used = True`, `rule_hit = 'H1_NAN_OR_INF'`).
-   - **H2 (Night Zeroing)**: If `is_night == True` and raw prediction $> 0.0$, clamp `final_kw = 0.0` (`guardrail_activated = True`, `rule_hit = 'H2_NIGHT_ZERO'`).
+   - **H2 (Night Zeroing)**: If `is_night == True`, clamp `final_kw = 0.0`; flag `guardrail_activated = True`, `rule_hit = 'H2_NIGHT_ZERO'` whenever $|\text{raw\_model\_kw}| > 0.01$ kW.
    - **H3 (Non-Negativity)**: If raw prediction $< 0.0$, clamp `final_kw = 0.0` (`guardrail_activated = True`, `rule_hit = 'H3_NEGATIVE_CLIP'`).
-   - **H4 (Clear-Sky Ceiling)**: If raw prediction $> 1.1 \times \text{clear\_sky\_kw}$, clamp `final_kw = 1.1 * clear_sky_kw` (`guardrail_activated = True`, `rule_hit = 'H4_CLEAR_SKY_CAP'`).
-   - **H5 (Capacity Ceiling)**: If raw prediction $> \min(\text{inverter\_cap}, \text{capacity\_kwp})$ ($5.0$ kW), clamp `final_kw = min(inverter_cap, final_kw)` (`guardrail_activated = True`, `rule_hit = 'H5_CAPACITY_CAP'`).
-   - **Soft Suspicion Alert (S1)**: If $\text{clear\_sky\_kw} \ge 2.0$ kW, $\text{cloud\_cover} < 20\%$, and $\text{final\_kw} < 0.15 \times \text{clear\_sky\_kw}$, flag `rule_hit = 'S1_LOW_CLEAR_DAY_WARN'`.
+   - **H4 (Clear-Sky Ceiling)**: If raw prediction $> 1.25 \times \text{clear\_sky\_kw}$, clamp `final_kw = 1.25 * clear_sky_kw` (`guardrail_activated = True`, `rule_hit = 'H4_CLEAR_SKY_CAP'`).
+   - **H5 (Capacity Ceiling)**: If raw prediction $> \min(\text{inverter\_ac\_cap\_kw}, \text{capacity\_kwp})$, clamp `final_kw = min(inverter_ac_cap_kw, capacity_kwp)` (`guardrail_activated = True`, `rule_hit = 'H5_CAPACITY_CAP'`).
+   - **Soft Suspicion Alert (S1)**: If $\text{clear\_sky\_pu} \ge 0.35$, $\text{cloud\_cover} < 20\%$, and $\text{final\_kw} < 0.15 \times \text{clear\_sky\_kw}$, flag `rule_hit = 'S1_LOW_CLEAR_DAY_WARN'` without mutating `final_kw`.
    - **Model Health Drift Gate**: Guardrail activation rate across evaluation batches $> 5\%$ raises a `WARNING`; activation rate $> 15\%$ triggers a `CRITICAL` alert.
-4. **Metamorphic QA Gate (MR1–MR8)**: No model artifact MAY be promoted to `models/ACTIVE` without achieving a $\ge 95\%$ pass rate across the full metamorphic test catalog:
+4. **Metamorphic QA Gate (MR1–MR8, CMR1–CMR2)**: No model artifact MAY be promoted to `models/ACTIVE` without passing the **Split Promotion Gate** (`100%` for hard invariants `MR4`, `MR5`, `MR6`, `MR7`, `CMR2`; $\ge 95\%$ for physical sensitivities `MR1`, `MR2`, `MR3`, `MR8`, `CMR1`):
    - **MR1 (Irradiance Monotonicity)**: $+100 \text{ W/m}^2$ POA irradiance under daytime conditions MUST NOT decrease predicted power ($\frac{\partial P}{\partial G} \ge 0$).
-   - **MR2 (Thermal Monotonicity)**: Increasing ambient temperature from $25^\circ\text{C}$ to $45^\circ\text{C}$ (+20°C) under high irradiance MUST decrease power with $P_{\text{hot}} / P_{\text{base}} \in [0.85, 0.97]$ (theoretical physics $\approx 0.92$).
+   - **MR2 (Thermal Monotonicity)**: Increasing ambient temperature from $25^\circ\text{C}$ to $45^\circ\text{C}$ (+20°C) under high irradiance MUST decrease power with $P_{\text{hot}} / P_{\text{base}} \in [0.89, 0.94]$ (theoretical physics $\approx 0.92$).
    - **MR3 (Cloud Opacity Damping)**: Increasing cloud cover percentage holding geometry fixed MUST NOT increase predicted power.
    - **MR4 (Nighttime Invariance)**: When solar zenith $> 90^\circ$ (`is_night == True`), any weather perturbation MUST still yield $P_{\text{pred}} = 0.0$ kW.
    - **MR5 (Coordinate / Timezone Invariance)**: Telemetry evaluated under Australia/Darwin local time vs UTC representation MUST yield identical predictions.
    - **MR6 (Capacity Proportionality)**: Doubling array capacity in configuration MUST double predicted power under identical weather.
    - **MR7 (Soiling Continuity)**: Multiplying power measurements by $0.9$ MUST yield identical estimated degradation rate (%/day) and state transitions.
    - **MR8 (Dust Accumulation Monotonicity & Bounded Ratio)**: Increasing injected dust rate MUST trigger cleaning alerts on or before the baseline alert date. Reconstructed power MUST NEVER produce negative values or NaN.
+   - **CMR1 (Combined Cloud + Thermal Damping)**: Raising cloud cover (`+30pp`) AND ambient temperature (`+15^\circ\text{C}`) simultaneously MUST NOT increase predicted power (`<= source + 0.001 kW`).
+   - **CMR2 (Combined Capacity Scaling + Timezone Invariance)**: Doubling plant ratings AND converting timestamps to `Australia/Darwin` MUST yield $2.0 \times P_{\text{pred}}(\text{base}, \text{UTC})$ within $10^{-9}$ kW.
 *Rationale*: Statistical error metrics (RMSE/MAE) often mask physical absurdities. Metamorphic testing and hard guardrails mathematically guarantee physical consistency across edge cases.
 
 ### VI. Clean Code, Resource Governance & Rigorous Testing (clean-code-guard & test-guard)

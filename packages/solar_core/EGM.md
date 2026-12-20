@@ -17,15 +17,15 @@
 
 ## 2. Module Roster & Architectural Contracts
 
-### `config.py` (Current Status: IMPLEMENTED - 40 Passing Tests)
-- **`PlantConfig`**: Frozen immutable dataclass (`frozen=True`, `slots=True`) locking DKASC Site 14 (`dka_01`) constants:
+### `config.py` (Current Status: IMPLEMENTED - 108 Passing Tests)
+- **`PlantConfig`**: Frozen immutable self-validating dataclass (`frozen=True`, `slots=True`) with `__post_init__` enforcing DKASC Site 14 (`dka_01`) constants and physical/type bounds on direct construction:
   - `plant_id`: `"dka_01"`
   - `lat`: `-23.7618`, `lon`: `133.8748`, `elevation_m`: `545.0`, `tz`: `"Australia/Darwin"`
   - `capacity_kwp`: `5.4` kWp DC, `inverter_ac_cap_kw`: `5.0` kW AC
   - `tilt_deg`: `20.0°`, `azimuth_deg`: `0.0°` (True North)
   - `gamma_per_c`: `-0.004 / °C`, `ref_temp_c`: `25.0 °C`
   - `calibration_factor`: `0.92`, `night_threshold_kw`: `0.1 kW`
-- **`load_plant_config(path)`**: Pure AST-isolated parser requiring all 13 mandatory keys explicitly, rejecting `bool`/non-numeric/`NaN`/`Inf` values, rejecting blank `plant_id`/`tz`, validating `tz` via `zoneinfo.ZoneInfo`, and enforcing physical bounds:
+- **`load_plant_config(path)`**: Pure AST-isolated parser requiring all 13 mandatory keys explicitly, delegating bound/type checks via `PlantConfig.__post_init__` (rejecting `bool`/non-numeric/`NaN`/`Inf` values on every numeric field, blank/non-str `plant_id`/`tz`, invalid `tz` via `zoneinfo.ZoneInfo`), and enforcing physical bounds:
   - `capacity_kwp > inverter_ac_cap_kw > 0.0`
   - `0.0 <= tilt_deg <= 90.0`, `0.0 <= azimuth_deg < 360.0`
   - `gamma_per_c < 0.0`, `0.0 < calibration_factor <= 1.5`, `night_threshold_kw > 0.0`
